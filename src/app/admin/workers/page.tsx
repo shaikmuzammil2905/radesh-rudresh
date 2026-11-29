@@ -45,7 +45,16 @@ export default function WorkersAdminPage() {
         const data = await res.json();
         const list: Partner[] = Array.isArray(data) ? data : (data.partners || []);
         // Filter only worker/artisan type
-        setWorkers(list.filter((p: Partner) => p.type === 'Worker' || (p as any).type === 'artisan' || p.role === 'artisan'));
+        setWorkers(
+          list.filter(
+            (p: Partner) =>
+              !p.type ||
+              p.type === 'Worker' ||
+              p.type.toLowerCase() === 'worker' ||
+              (p as any).type === 'artisan' ||
+              p.role === 'artisan'
+          )
+        );
       }
     } catch (e) {
       console.error(e);
@@ -74,10 +83,15 @@ export default function WorkersAdminPage() {
   };
 
   const filtered = workers.filter((w) => {
+    if (!w) return false;
+    const name = String(w.name || '').toLowerCase();
+    const phone = String(w.phone || '').toLowerCase();
+    const city = String(w.city || '').toLowerCase();
+    const q = String(search || '').toLowerCase();
     const matchesSearch =
-      w.name.toLowerCase().includes(search.toLowerCase()) ||
-      w.phone.includes(search) ||
-      w.city.toLowerCase().includes(search.toLowerCase());
+      name.includes(q) ||
+      phone.includes(q) ||
+      city.includes(q);
     const matchesCat = categoryFilter === 'All' || w.serviceCategory === categoryFilter;
     const matchesStatus = statusFilter === 'All' || w.status === statusFilter;
     return matchesSearch && matchesCat && matchesStatus;

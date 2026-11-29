@@ -63,16 +63,16 @@ export default function CustomersAdminPage() {
 
   const filteredCustomers = (customers || []).filter((c) => {
     if (!c) return false;
-    const name = c.name || '';
-    const phone = c.phone || '';
-    const email = c.email || '';
-    const city = c.city || '';
-    const loc = c.location || '';
-    const q = search.toLowerCase();
+    const name = String(c.name || '');
+    const phone = String(c.phone || '');
+    const email = String(c.email || '');
+    const city = String(c.city || '');
+    const loc = String(c.location || '');
+    const q = String(search || '').toLowerCase();
 
     const matchesSearch =
       name.toLowerCase().includes(q) ||
-      phone.includes(search) ||
+      phone.toLowerCase().includes(q) ||
       email.toLowerCase().includes(q) ||
       city.toLowerCase().includes(q) ||
       loc.toLowerCase().includes(q);

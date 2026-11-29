@@ -16,6 +16,14 @@ import {
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { WithdrawalRequest } from '@/types';
 
+// Deterministic currency formatter to prevent SSR/Hydration locale mismatch exceptions
+const formatPrice = (val?: number | string) => {
+  if (val === undefined || val === null || val === '') return '0';
+  const num = typeof val === 'string' ? parseFloat(val) : val;
+  if (isNaN(num)) return '0';
+  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+};
+
 export default function WalletAdminPage() {
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +91,7 @@ export default function WalletAdminPage() {
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs">
             <span className="text-xs font-semibold text-gray-500">Pending Withdrawal Requests</span>
             <div className="text-xl sm:text-2xl font-black text-amber-600 mt-1">
-              ₹{pendingTotal.toLocaleString('en-IN')}
+              ₹{formatPrice(pendingTotal)}
             </div>
             <p className="text-[11px] text-gray-400 mt-1">
               {withdrawals.filter((w) => w.status === 'Pending').length} payouts awaiting release
@@ -93,7 +101,7 @@ export default function WalletAdminPage() {
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs sm:col-span-2 md:col-span-1">
             <span className="text-xs font-semibold text-gray-500">Settled Payouts</span>
             <div className="text-xl sm:text-2xl font-black text-emerald-600 mt-1">
-              ₹{(4280000 + settledTotal).toLocaleString('en-IN')}
+              ₹{formatPrice(4280000 + settledTotal)}
             </div>
             <p className="text-[11px] text-gray-400 mt-1">Instant payouts to vendor & worker bank accounts</p>
           </div>
@@ -115,8 +123,8 @@ export default function WalletAdminPage() {
             </button>
           </div>
 
-          {/* MOBILE CARD VIEW (< md) — Zero Collisions / Squishing */}
-          <div className="block md:hidden divide-y divide-gray-100 pt-2">
+          {/* MOBILE CARD VIEW (< lg) — Zero Collisions / Squishing */}
+          <div className="block lg:hidden divide-y divide-gray-100 pt-2">
             {withdrawals.length === 0 ? (
               <div className="py-8 text-center text-xs text-gray-400">No withdrawal requests found.</div>
             ) : (
@@ -147,7 +155,7 @@ export default function WalletAdminPage() {
                   <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl">
                     <div>
                       <span className="text-[9.5px] text-gray-400 block font-semibold">PAYOUT AMOUNT</span>
-                      <span className="font-black text-gray-900 text-sm">₹{w.amount.toLocaleString('en-IN')}</span>
+                      <span className="font-black text-gray-900 text-sm">₹{formatPrice(w.amount)}</span>
                     </div>
                     <div>
                       {w.status === 'Pending' ? (
@@ -169,9 +177,9 @@ export default function WalletAdminPage() {
             )}
           </div>
 
-          {/* DESKTOP TABLE VIEW (>= md) */}
-          <div className="hidden md:block overflow-x-auto pt-3">
-            <table className="w-full text-left text-xs">
+          {/* DESKTOP TABLE VIEW (>= lg) */}
+          <div className="hidden lg:block overflow-x-auto pt-3">
+            <table className="w-full min-w-[700px] text-left text-xs">
               <thead className="text-gray-400 border-b border-gray-100 text-[11px] uppercase tracking-wider">
                 <tr>
                   <th className="py-2.5 font-bold">Request ID</th>
@@ -190,7 +198,7 @@ export default function WalletAdminPage() {
                     <td className="py-3 font-bold text-gray-900">{w.beneficiaryName || (w as any).entity}</td>
                     <td className="py-3 text-gray-500">{w.beneficiaryType || (w as any).type}</td>
                     <td className="py-3 font-mono text-gray-700">{w.bankName || (w as any).bank}</td>
-                    <td className="py-3 font-black text-gray-900">₹{w.amount.toLocaleString('en-IN')}</td>
+                    <td className="py-3 font-black text-gray-900">₹{formatPrice(w.amount)}</td>
                     <td className="py-3">
                       <span
                         className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${

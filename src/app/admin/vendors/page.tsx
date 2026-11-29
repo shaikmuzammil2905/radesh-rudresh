@@ -89,17 +89,17 @@ export default function VendorsAdminPage() {
 
   const filteredVendors = (vendors || []).filter((v) => {
     if (!v) return false;
-    const name = v.name || '';
-    const biz = v.businessName || '';
-    const ph = v.phone || '';
-    const city = v.city || '';
-    const loc = v.location || '';
-    const q = (search || '').toLowerCase();
+    const name = String(v.name || '');
+    const biz = String(v.businessName || '');
+    const ph = String(v.phone || '');
+    const city = String(v.city || '');
+    const loc = String(v.location || '');
+    const q = String(search || '').toLowerCase();
 
     const matchesSearch =
       biz.toLowerCase().includes(q) ||
       name.toLowerCase().includes(q) ||
-      ph.includes(search) ||
+      ph.toLowerCase().includes(q) ||
       city.toLowerCase().includes(q) ||
       loc.toLowerCase().includes(q);
     const matchesStatus =
