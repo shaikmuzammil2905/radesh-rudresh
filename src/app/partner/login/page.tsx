@@ -89,15 +89,33 @@ export default function PartnerLoginPage() {
       {/* Middle Form Area */}
       <div className="space-y-6 relative z-10 py-6">
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-brand-500 to-pink-500 p-0.5 shadow-lg flex items-center justify-center">
-            <div className="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center">
-              <HardHat className="w-7 h-7 text-brand-400" />
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 p-2.5 shadow-xl shadow-brand-500/25 flex items-center justify-center">
+            <img
+              src="/assets/rr_monogram.png"
+              alt="Radhesh & Rudresh"
+              className="w-full h-full object-contain filter brightness-200 invert"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = 'none';
+              }}
+            />
+          </div>
+          <div>
+            <div className="font-black text-xs tracking-wider text-white uppercase">
+              RADHESH &amp; RUDRESH
+            </div>
+            <div className="text-[9.5px] font-bold tracking-widest text-brand-400 uppercase">
+              PARTNER &amp; FLEET NETWORK
+            </div>
+            <div className="text-[8.5px] font-semibold text-pink-300 tracking-wider">
+              BUILDING TRUST. CREATING FUTURES.
             </div>
           </div>
-          <h1 className="text-xl font-black text-white">Partner Sign In</h1>
-          <p className="text-xs text-slate-400">
-            Access your active jobs, site dispatches, and daily earnings.
-          </p>
+          <div className="pt-1">
+            <h1 className="text-xl sm:text-2xl font-black text-white">Partner Sign In</h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Access your active jobs, site dispatches, and daily earnings.
+            </p>
+          </div>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">

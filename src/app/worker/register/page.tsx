@@ -81,17 +81,37 @@ export default function WorkerRegisterPage() {
       <div className="max-w-md w-full mx-auto space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <Link href="/worker" className="inline-flex items-center gap-2.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
-              <HardHat className="w-6 h-6" />
+          <Link href="/worker" className="inline-flex flex-col items-center gap-2 group">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2.5 shadow-xl shadow-brand-500/25 group-hover:scale-105 transition-transform">
+              <img
+                src="/assets/rr_monogram.png"
+                alt="Radhesh & Rudresh"
+                className="w-full h-full object-contain filter brightness-200 invert"
+                onError={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = 'none';
+                }}
+              />
+            </div>
+            <div>
+              <div className="font-black text-xs tracking-wider text-white uppercase">
+                RADHESH &amp; RUDRESH
+              </div>
+              <div className="text-[9.5px] font-bold tracking-widest text-brand-400 uppercase">
+                INFRA DEVELOPERS PVT. LTD.
+              </div>
+              <div className="text-[8.5px] font-semibold text-pink-300 tracking-wider">
+                BUILDING TRUST. CREATING FUTURES.
+              </div>
             </div>
           </Link>
-          <h1 className="text-2xl font-black tracking-tight text-white">
-            Join as a Worker / Artisan
-          </h1>
-          <p className="text-xs text-slate-400">
-            Get hired for stone masonry, tile fitting, and marble polishing jobs across your city.
-          </p>
+          <div className="pt-1">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              Join as a Worker / Artisan
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Get hired for stone masonry, tile fitting, and marble polishing jobs across your city.
+            </p>
+          </div>
         </div>
 
         {/* Card Form */}

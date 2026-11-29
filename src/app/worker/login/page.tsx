@@ -25,13 +25,38 @@ export default function WorkerLoginPage() {
     <div className="min-h-screen bg-slate-900 text-white flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-md w-full mx-auto space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center text-white mx-auto shadow-lg shadow-brand-500/30">
-            <HardHat className="w-6 h-6" />
+          {/* Official Brand Monogram Logo */}
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2.5 mx-auto shadow-xl shadow-brand-500/25">
+            <img
+              src="/assets/rr_monogram.png"
+              alt="Radhesh & Rudresh"
+              className="w-full h-full object-contain filter brightness-200 invert"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = 'none';
+              }}
+            />
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white">Worker &amp; Artisan Sign In</h1>
-          <p className="text-xs text-slate-400">
-            Access your active jobs, daily wage earnings, and verified contractor requests.
-          </p>
+
+          <div>
+            <div className="font-black text-xs tracking-wider text-white uppercase">
+              RADHESH &amp; RUDRESH
+            </div>
+            <div className="text-[9.5px] font-bold tracking-widest text-brand-400 uppercase">
+              INFRA DEVELOPERS PVT. LTD.
+            </div>
+            <div className="text-[8.5px] font-semibold text-pink-300 tracking-wider">
+              BUILDING TRUST. CREATING FUTURES.
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              Worker &amp; Artisan Sign In
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Access your active jobs, daily wage earnings, and verified contractor requests.
+            </p>
+          </div>
         </div>
 
         <div className="bg-slate-800/80 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-slate-700 shadow-2xl">
