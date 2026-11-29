@@ -88,7 +88,7 @@ export default function CustomersAdminPage() {
         onSearch={setSearch}
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
         {/* Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs">
           <div>
@@ -250,7 +250,7 @@ export default function CustomersAdminPage() {
             </table>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

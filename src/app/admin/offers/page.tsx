@@ -73,7 +73,7 @@ export default function OffersAdminPage() {
     <div className="min-h-screen bg-[#F8FAFC]">
       <AdminHeader title="Offers, Coupons & Promotions" breadcrumbs={[{ label: 'Offers' }]} />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-black text-gray-900 flex items-center gap-2">
@@ -124,7 +124,7 @@ export default function OffersAdminPage() {
             </div>
           ))}
         </div>
-      </main>
+      </div>
 
       {/* CREATE MODAL */}
       {isModalOpen && (

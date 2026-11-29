@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   TrendingUp,
   DollarSign,
@@ -10,11 +11,22 @@ import {
   Building,
   ArrowUpRight,
   Filter,
+  Store,
+  Users,
+  Home,
+  ShoppingBag,
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 
+const formatPrice = (val?: number | string) => {
+  if (val === undefined || val === null || val === '') return '0';
+  const num = typeof val === 'string' ? parseFloat(val) : val;
+  if (isNaN(num)) return '0';
+  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+};
+
 export default function SalesAdminPage() {
-  const [stats, setStats] = useState({
+  const [stats] = useState({
     grossSales: 48672000,
     platformCommission: 6245000,
     vendorPayouts: 39427000,
@@ -28,7 +40,46 @@ export default function SalesAdminPage() {
         breadcrumbs={[{ label: 'Sales' }]}
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+        {/* Quick Nav Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <Link
+            href="/admin/dashboard"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-brand-500" />
+            <span>Home / Dashboard</span>
+          </Link>
+          <Link
+            href="/admin/vendors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 hover:text-amber-700 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <Store className="w-3.5 h-3.5 text-amber-500" />
+            <span>Vendors</span>
+          </Link>
+          <Link
+            href="/admin/workers"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-purple-50 hover:text-purple-700 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <Users className="w-3.5 h-3.5 text-purple-500" />
+            <span>Workers</span>
+          </Link>
+          <Link
+            href="/admin/sales"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 text-white font-bold text-xs shadow-md shadow-brand-500/20 shrink-0"
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Sales & Ledger</span>
+          </Link>
+          <Link
+            href="/admin/orders"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-blue-500" />
+            <span>Orders</span>
+          </Link>
+        </div>
+
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-2xs">
@@ -65,7 +116,7 @@ export default function SalesAdminPage() {
             </div>
             <button
               onClick={() => alert('Exporting CSV Ledger for FY 2025-26...')}
-              className="px-3.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition self-start sm:self-auto"
+              className="px-3.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition self-start sm:self-auto cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -94,15 +145,15 @@ export default function SalesAdminPage() {
                 <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl text-center">
                   <div>
                     <span className="text-[9.5px] text-gray-400 block font-semibold">GROSS</span>
-                    <span className="font-bold text-gray-800">₹{row.gross.toLocaleString()}</span>
+                    <span className="font-bold text-gray-800">₹{formatPrice(row.gross)}</span>
                   </div>
                   <div>
                     <span className="text-[9.5px] text-gray-400 block font-semibold">MARGIN</span>
-                    <span className="font-bold text-brand-600">-₹{row.fee.toLocaleString()}</span>
+                    <span className="font-bold text-brand-600">-₹{formatPrice(row.fee)}</span>
                   </div>
                   <div>
                     <span className="text-[9.5px] text-gray-400 block font-semibold">NET PAYOUT</span>
-                    <span className="font-black text-emerald-600">₹{row.net.toLocaleString()}</span>
+                    <span className="font-black text-emerald-600">₹{formatPrice(row.net)}</span>
                   </div>
                 </div>
               </div>
@@ -112,7 +163,7 @@ export default function SalesAdminPage() {
           {/* Desktop Table (>= sm) */}
           <div className="hidden sm:block overflow-x-auto pt-3">
             <table className="w-full text-left text-xs">
-              <thead className="text-gray-400 border-b border-gray-100 text-[11px]">
+              <thead className="text-gray-400 border-b border-gray-100 text-[11px] uppercase tracking-wider">
                 <tr>
                   <th className="py-2.5 font-bold">Transaction Ref</th>
                   <th className="py-2.5 font-bold">Beneficiary Entity</th>
@@ -134,9 +185,9 @@ export default function SalesAdminPage() {
                     <td className="py-3 font-mono font-bold text-gray-900">{row.ref}</td>
                     <td className="py-3 font-semibold text-gray-800">{row.name}</td>
                     <td className="py-3 text-gray-500">{row.type}</td>
-                    <td className="py-3 font-bold text-gray-900">₹{row.gross.toLocaleString()}</td>
-                    <td className="py-3 font-bold text-brand-600">-₹{row.fee.toLocaleString()}</td>
-                    <td className="py-3 font-black text-emerald-600">₹{row.net.toLocaleString()}</td>
+                    <td className="py-3 font-bold text-gray-900">₹{formatPrice(row.gross)}</td>
+                    <td className="py-3 font-bold text-brand-600">-₹{formatPrice(row.fee)}</td>
+                    <td className="py-3 font-black text-emerald-600">₹{formatPrice(row.net)}</td>
                     <td className="py-3 text-right">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700">
                         {row.status}
@@ -148,7 +199,7 @@ export default function SalesAdminPage() {
             </table>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

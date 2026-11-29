@@ -71,7 +71,7 @@ export default function WalletAdminPage() {
         breadcrumbs={[{ label: 'Wallet' }]}
       />
 
-      <main className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
         {/* Wallet Balances KPI */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-5">
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs">
@@ -222,7 +222,7 @@ export default function WalletAdminPage() {
             </table>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

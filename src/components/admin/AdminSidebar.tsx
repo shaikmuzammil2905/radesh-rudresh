@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Home,
   LayoutDashboard,
   Store,
   Users,
@@ -33,9 +34,9 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
   const pathname = usePathname();
   const router = useRouter();
 
-  // 11 Core Navigation Items matching Reference UI and Scope of Work
+  // Core Navigation Items matching Reference UI and Scope of Work
   const primaryNav = [
-    { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'Home / Dashboard', href: '/admin/dashboard', icon: Home },
     { label: 'Vendors', href: '/admin/vendors', icon: Store },
     { label: 'Workers', href: '/admin/workers', icon: Users },
     { label: 'Customers', href: '/admin/customers', icon: UserCheck },
@@ -61,14 +62,6 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
     { label: 'Homepage CMS', href: '/admin/pages', icon: Sparkles },
   ];
 
-  const handleNav = (e: React.MouseEvent, href: string) => {
-    e.preventDefault();
-    if (onCloseMobile) {
-      onCloseMobile();
-    }
-    router.push(href);
-  };
-
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -83,10 +76,10 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
         <div className="p-4 sm:p-5 border-b border-slate-800/80 flex items-center justify-between bg-[#080B12]">
           <Link
             href="/admin/dashboard"
-            onClick={(e) => handleNav(e, '/admin/dashboard')}
-            className="flex items-center gap-3"
+            onClick={() => onCloseMobile?.()}
+            className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-1.5 shadow-md shadow-brand-500/20">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-1.5 shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
               <img
                 src="/assets/rr_monogram.png"
                 alt="Radhesh & Rudresh"
@@ -119,9 +112,10 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
               (item.href !== '/admin/dashboard' && pathname?.startsWith(item.href));
 
             return (
-              <button
+              <Link
                 key={item.href}
-                onClick={(e) => handleNav(e, item.href)}
+                href={item.href}
+                onClick={() => onCloseMobile?.()}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all group text-left cursor-pointer ${
                   isActive
                     ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25 font-bold'
@@ -147,7 +141,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
                     {item.badge}
                   </span>
                 )}
-              </button>
+              </Link>
             );
           })}
 
@@ -158,9 +152,10 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
             const Icon = item.icon;
             const isActive = pathname === item.href;
             return (
-              <button
+              <Link
                 key={item.href}
-                onClick={(e) => handleNav(e, item.href)}
+                href={item.href}
+                onClick={() => onCloseMobile?.()}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left cursor-pointer ${
                   isActive
                     ? 'bg-slate-800 text-brand-400 font-bold'
@@ -169,7 +164,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
               >
                 <Icon className={`w-4 h-4 ${isActive ? 'text-brand-400' : 'text-slate-400'}`} />
                 <span>{item.label}</span>
-              </button>
+              </Link>
             );
           })}
         </nav>

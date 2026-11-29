@@ -16,7 +16,7 @@ export default function StaffAdminPage() {
     <div className="min-h-screen bg-[#F8FAFC]">
       <AdminHeader title="Sub-Admins, Roles & Permissions" breadcrumbs={[{ label: 'Staff' }]} />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-2xs">
           <h2 className="text-sm font-black text-gray-900 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-brand-500" />
@@ -60,7 +60,7 @@ export default function StaffAdminPage() {
             </tbody>
           </table>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

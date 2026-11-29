@@ -15,6 +15,10 @@ import {
   LogOut,
   Settings,
   User,
+  Home,
+  Store,
+  Users,
+  TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAdmin } from '@/context/AdminContext';
@@ -55,22 +59,34 @@ export const AdminHeader: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-4 sm:px-6 py-3 flex items-center justify-between shadow-2xs">
-      {/* Left: Mobile Toggle & Breadcrumbs / Title */}
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between shadow-2xs">
+      {/* Left: Mobile Toggle, Home Button & Breadcrumbs / Title */}
+      <div className="flex items-center gap-2 sm:gap-3">
         <button
           onClick={handleToggle}
-          className="lg:hidden p-2 -ml-2 text-gray-700 hover:text-brand-500 rounded-lg hover:bg-gray-100 transition cursor-pointer"
+          className="lg:hidden p-2 -ml-1 text-gray-700 hover:text-brand-500 rounded-lg hover:bg-gray-100 transition cursor-pointer"
           aria-label="Open Admin Navigation Menu"
         >
           <Menu className="w-5 h-5 text-gray-800" />
         </button>
 
+        {/* Quick Direct Home Button */}
+        <Link
+          href="/admin/dashboard"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-700 rounded-xl text-xs font-bold transition shrink-0"
+          title="Admin Home / Dashboard"
+        >
+          <Home className="w-3.5 h-3.5 text-brand-500" />
+          <span className="hidden sm:inline">Home</span>
+        </Link>
+
         <div>
-          {/* Breadcrumb matching Reference UI */}
+          {/* Breadcrumb with Clickable Admin/Home root link */}
           {breadcrumbs && breadcrumbs.length > 0 ? (
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 mb-0.5">
-              <span>Admin</span>
+              <Link href="/admin/dashboard" className="hover:text-brand-500 transition font-semibold text-gray-500">
+                Admin
+              </Link>
               {breadcrumbs.map((b, idx) => (
                 <React.Fragment key={idx}>
                   <span>/</span>
@@ -79,16 +95,18 @@ export const AdminHeader: React.FC<HeaderProps> = ({
                       {b.label}
                     </Link>
                   ) : (
-                    <span className="text-gray-700 font-semibold">{b.label}</span>
+                    <span className="text-gray-800 font-bold">{b.label}</span>
                   )}
                 </React.Fragment>
               ))}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 mb-0.5">
-              <span>Admin</span>
+              <Link href="/admin/dashboard" className="hover:text-brand-500 transition font-semibold text-gray-500">
+                Admin
+              </Link>
               <span>/</span>
-              <span className="text-gray-700 font-semibold">{title}</span>
+              <span className="text-gray-800 font-bold">{title}</span>
             </div>
           )}
 
@@ -98,8 +116,33 @@ export const AdminHeader: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Center: Global Search Bar matching Reference UI with Ctrl + K */}
-      <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
+      {/* Quick Navigation Buttons for Vendors, Workers, Sales */}
+      <div className="hidden xl:flex items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl text-xs font-bold text-gray-600">
+        <Link
+          href="/admin/vendors"
+          className="flex items-center gap-1.5 px-3 py-1 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-2xs transition"
+        >
+          <Store className="w-3.5 h-3.5 text-amber-600" />
+          <span>Vendors</span>
+        </Link>
+        <Link
+          href="/admin/workers"
+          className="flex items-center gap-1.5 px-3 py-1 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-2xs transition"
+        >
+          <Users className="w-3.5 h-3.5 text-purple-600" />
+          <span>Workers</span>
+        </Link>
+        <Link
+          href="/admin/sales"
+          className="flex items-center gap-1.5 px-3 py-1 rounded-lg hover:bg-white hover:text-gray-900 hover:shadow-2xs transition"
+        >
+          <TrendingUp className="w-3.5 h-3.5 text-brand-600" />
+          <span>Sales</span>
+        </Link>
+      </div>
+
+      {/* Center: Global Search Bar */}
+      <div className="hidden md:flex items-center flex-1 max-w-sm mx-4">
         <div className="relative w-full">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -109,8 +152,8 @@ export const AdminHeader: React.FC<HeaderProps> = ({
               setSearchVal(e.target.value);
               onSearch?.(e.target.value);
             }}
-            placeholder="Search vendors, products, orders, customers..."
-            className="w-full pl-9 pr-14 py-2 bg-gray-50/80 border border-gray-200 focus:border-brand-500 focus:bg-white rounded-xl text-xs text-gray-900 placeholder:text-gray-400 outline-none transition shadow-2xs"
+            placeholder="Search vendors, products, orders..."
+            className="w-full pl-9 pr-14 py-1.5 bg-gray-50/80 border border-gray-200 focus:border-brand-500 focus:bg-white rounded-xl text-xs text-gray-900 placeholder:text-gray-400 outline-none transition shadow-2xs"
           />
           <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-bold text-gray-400 bg-gray-100 border border-gray-200 rounded">
             Ctrl K
@@ -121,7 +164,7 @@ export const AdminHeader: React.FC<HeaderProps> = ({
       {/* Right Actions: S3 Badge, Razorpay, Notification Bell, Super Admin Profile */}
       <div className="flex items-center gap-2 sm:gap-3">
         {/* AWS S3 status badge */}
-        <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200/70 rounded-full text-[11px] font-bold text-amber-800">
+        <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200/70 rounded-full text-[11px] font-bold text-amber-800">
           <Cloud className="w-3.5 h-3.5 text-amber-600" />
           <span>S3: rudra-infra</span>
         </div>
@@ -132,7 +175,7 @@ export const AdminHeader: React.FC<HeaderProps> = ({
           <span>Razorpay Live</span>
         </div>
 
-        {/* Notifications Icon with Badge 5 */}
+        {/* Notifications Icon with Badge */}
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}

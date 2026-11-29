@@ -103,7 +103,7 @@ export default function ApprovalsAdminPage() {
         breadcrumbs={[{ label: 'Approvals' }]}
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
         {/* Hub Header & Tabs */}
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -305,7 +305,7 @@ export default function ApprovalsAdminPage() {
             )}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

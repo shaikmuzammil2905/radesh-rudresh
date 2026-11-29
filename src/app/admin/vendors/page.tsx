@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Store,
   Plus,
@@ -19,6 +20,10 @@ import {
   Edit,
   DollarSign,
   Loader2,
+  Home,
+  Users,
+  TrendingUp,
+  ShoppingBag,
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Vendor } from '@/types';
@@ -111,6 +116,44 @@ export default function VendorsAdminPage() {
       />
 
       <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-[1700px] mx-auto">
+        {/* Quick Direct Navigation Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <Link
+            href="/admin/dashboard"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-brand-500" />
+            <span>Home / Dashboard</span>
+          </Link>
+          <Link
+            href="/admin/vendors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 text-white font-bold text-xs shadow-md shadow-brand-500/20 shrink-0"
+          >
+            <Store className="w-3.5 h-3.5" />
+            <span>Vendors</span>
+          </Link>
+          <Link
+            href="/admin/workers"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-purple-50 hover:text-purple-700 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <Users className="w-3.5 h-3.5 text-purple-500" />
+            <span>Workers</span>
+          </Link>
+          <Link
+            href="/admin/sales"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-pink-50 hover:text-brand-700 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-brand-500" />
+            <span>Sales & Ledger</span>
+          </Link>
+          <Link
+            href="/admin/orders"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-gray-700 font-bold text-xs border border-gray-200 shadow-2xs transition shrink-0"
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-blue-500" />
+            <span>Orders</span>
+          </Link>
+        </div>
         {/* Header Stats & Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs">
           <div>
