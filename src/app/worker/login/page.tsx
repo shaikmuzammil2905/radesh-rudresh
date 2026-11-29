@@ -54,7 +54,7 @@ export default function WorkerLoginPage() {
               Worker &amp; Artisan Sign In
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Access your active jobs, daily wage earnings, and verified contractor requests.
+              Direct client calls, verified work requests, and professional artisan profile.
             </p>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function WorkerLoginPage() {
       {/* Footer Security Badge */}
       <div className="pt-4 text-center text-[10.5px] text-gray-400 flex items-center justify-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-        <span>Direct Bank Payouts &bull; Verified Construction Network</span>
+        <span>Direct Client Calls & WhatsApp &bull; Verified Construction Network</span>
       </div>
     </div>
   );

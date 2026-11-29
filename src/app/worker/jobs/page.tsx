@@ -92,7 +92,7 @@ export default function WorkerJobsPage() {
             <span>My Jobs &amp; Assignments</span>
           </h1>
           <p className="text-xs text-gray-500">
-            Track ongoing site appointments, completed projects and daily wages.
+            Track ongoing site appointments, client contact details and project locations.
           </p>
         </div>
 
@@ -141,9 +141,24 @@ export default function WorkerJobsPage() {
                 <p className="text-xs text-gray-500">{job.scope}</p>
               </div>
 
-              <div className="text-right shrink-0">
-                <span className="text-[10px] font-bold text-gray-400 block uppercase">Daily Wage</span>
-                <span className="text-base sm:text-lg font-black text-gray-900">₹{job.wage}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={`tel:${job.phone.replace(/\s+/g, '')}`}
+                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl text-xs font-bold border border-blue-200 flex items-center gap-1 transition"
+                  title="Call Client"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call</span>
+                </a>
+                <a
+                  href={`https://wa.me/${job.phone.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(job.client)},%20I%20am%20calling%20regarding%20job%20${job.id}.`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold border border-emerald-200 flex items-center gap-1 transition"
+                  title="WhatsApp Client"
+                >
+                  <span>WhatsApp</span>
+                </a>
               </div>
             </div>
 

@@ -12,6 +12,9 @@ import {
   AlertCircle,
   MoreVertical,
   Layers,
+  Camera,
+  Upload,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface VendorProduct {
@@ -100,6 +103,21 @@ export default function VendorProductsPage() {
   const [formPrice, setFormPrice] = useState('₹ 500');
   const [formUnit, setFormUnit] = useState('/ Bag');
   const [formStock, setFormStock] = useState('100');
+  const [formImage, setFormImage] = useState('/assets/prod_italian_white_grand.png');
+
+  // Preset gallery images for quick selection
+  const presetImages = [
+    { label: 'Cement', src: '/assets/prod_cement.svg' },
+    { label: 'TMT Steel', src: '/assets/prod_steel.svg' },
+    { label: 'Red Bricks', src: '/assets/prod_bricks.svg' },
+    { label: 'Sand', src: '/assets/prod_sand.svg' },
+    { label: 'Italian White', src: '/assets/prod_italian_white_grand.png' },
+    { label: 'Black Galaxy', src: '/assets/prod_black_galaxy_grand.png' },
+    { label: 'Crema Marfil', src: '/assets/prod_crema_marfil_grand.png' },
+    { label: 'Statuario', src: '/assets/prod_statuario_grand.png' },
+    { label: 'Travertine', src: '/assets/prod_beige_travertine.jpg' },
+    { label: 'Makrana', src: '/assets/prod_makrana_white.jpg' },
+  ];
 
   const categories = [
     { label: 'All (248)', value: 'All' },
@@ -115,6 +133,19 @@ export default function VendorProductsPage() {
     return matchesCat && matchesSearch;
   });
 
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setFormImage(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const openEdit = (product: VendorProduct) => {
     setEditingProduct(product);
     setFormName(product.name);
@@ -122,6 +153,7 @@ export default function VendorProductsPage() {
     setFormPrice(product.price);
     setFormUnit(product.unit);
     setFormStock(product.stock.toString());
+    setFormImage(product.image || '/assets/prod_italian_white_grand.png');
     setModalOpen(true);
   };
 
@@ -132,6 +164,7 @@ export default function VendorProductsPage() {
     setFormPrice('₹ 1,200');
     setFormUnit('/ Unit');
     setFormStock('50');
+    setFormImage('/assets/prod_cement.svg');
     setModalOpen(true);
   };
 
@@ -148,6 +181,7 @@ export default function VendorProductsPage() {
                 price: formPrice,
                 unit: formUnit,
                 stock: parseInt(formStock) || 0,
+                image: formImage || p.image,
               }
             : p
         )
@@ -160,7 +194,7 @@ export default function VendorProductsPage() {
         price: formPrice,
         unit: formUnit,
         stock: parseInt(formStock) || 10,
-        image: '/assets/prod_italian_white_grand.png',
+        image: formImage || '/assets/prod_italian_white_grand.png',
         status: 'In Stock',
       };
       setProducts([newP, ...products]);
@@ -311,7 +345,71 @@ export default function VendorProductsPage() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-xs max-h-[75vh] overflow-y-auto pr-1">
+              {/* Product Picture Upload & Preview */}
+              <div>
+                <label className="block text-gray-700 font-bold mb-1.5 flex items-center justify-between">
+                  <span>Product Picture / Material Photo</span>
+                  <span className="text-[10px] text-brand-600 font-semibold">Upload or Choose Preset</span>
+                </label>
+                
+                <div className="flex items-center gap-3 p-2.5 bg-slate-50 border border-gray-200 rounded-xl">
+                  <div className="w-16 h-16 rounded-xl bg-white border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center p-1 shadow-2xs relative">
+                    <img
+                      src={formImage}
+                      alt="Preview"
+                      className="w-full h-full object-contain rounded-lg"
+                      onError={(e) => {
+                        e.currentTarget.src = '/assets/cat_marbles_grand.png';
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <label className="px-3 py-1.5 bg-white hover:bg-gray-50 border border-gray-300 rounded-lg text-xs font-bold text-gray-700 cursor-pointer shadow-2xs flex items-center gap-1.5 active:scale-95 transition">
+                        <Upload className="w-3.5 h-3.5 text-brand-500" />
+                        <span>Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                      <span className="text-[10px] text-gray-400">JPG, PNG, WebP</span>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={formImage}
+                      onChange={(e) => setFormImage(e.target.value)}
+                      placeholder="Or paste image URL"
+                      className="w-full px-2.5 py-1 text-[11px] bg-white border border-gray-200 rounded-lg font-medium text-gray-700 outline-none focus:border-brand-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  <span className="text-[9.5px] font-bold text-gray-400 shrink-0">Presets:</span>
+                  {presetImages.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setFormImage(p.src)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 transition ${
+                        formImage === p.src
+                          ? 'bg-brand-500 text-white'
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-gray-700 font-bold mb-1">Product / Material Name</label>
                 <input

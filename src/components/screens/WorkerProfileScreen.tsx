@@ -10,6 +10,7 @@ import {
   Briefcase,
   ShieldCheck,
   Phone,
+  MessageCircle,
   MessageSquare,
   ChevronRight,
   Calendar,
@@ -84,42 +85,38 @@ export const WorkerProfileScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick contact buttons */}
+          {/* Direct Communication Buttons */}
           <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-gray-100">
-            <button
-              onClick={() => alert(`Calling ${selectedWorker.name}: ${selectedWorker.phone}`)}
-              className="py-2 px-3 rounded-xl border border-gray-200 text-gray-700 hover:border-brand-500 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
+            <a
+              href={`tel:${selectedWorker.phone || '+919848012345'}`}
+              className="py-2.5 px-3 rounded-xl border border-gray-200 text-gray-800 hover:border-brand-500 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-2xs"
             >
               <Phone className="w-3.5 h-3.5 text-brand-500" />
-              <span>Call Worker</span>
-            </button>
-            <button
-              onClick={() => alert(`Chatting with ${selectedWorker.name} is available upon booking.`)}
-              className="py-2 px-3 rounded-xl border border-gray-200 text-gray-700 hover:border-brand-500 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
+              <span>Direct Call</span>
+            </a>
+            <a
+              href={`https://wa.me/${(selectedWorker.phone || '919848012345').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${selectedWorker.name}, I am contacting you from Radhesh & Rudresh regarding work on our construction site.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 shadow-2xs"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-brand-500" />
-              <span>In-App Chat</span>
-            </button>
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>WhatsApp</span>
+            </a>
           </div>
         </div>
 
-        {/* Transparent Service Charges Card */}
+        {/* Direct Artisan Engagement Card */}
         <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-2xs">
-          <h3 className="font-black text-xs text-gray-900 uppercase tracking-wider mb-2.5">
-            Transparent Service Charges
+          <h3 className="font-black text-xs text-gray-900 uppercase tracking-wider mb-2">
+            Direct Artisan Hiring
           </h3>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="p-3 bg-pink-50/50 rounded-xl border border-pink-100 text-center">
-              <span className="text-[10px] text-gray-500 font-semibold block">Full Day (8 Hours)</span>
-              <span className="text-base font-black text-brand-500">₹{selectedWorker.ratePerDay}</span>
-              <span className="text-[9.5px] text-gray-500 block mt-0.5">₹{Math.round(selectedWorker.ratePerDay / 8)} / hour</span>
-            </div>
-
-            <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-center">
-              <span className="text-[10px] text-gray-500 font-semibold block">Hourly Minimum</span>
-              <span className="text-base font-black text-gray-900">₹{selectedWorker.ratePerHour}</span>
-              <span className="text-[9.5px] text-gray-500 block mt-0.5">Min 2 hours required</span>
-            </div>
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Directly connect with <strong>{selectedWorker.name}</strong> for on-site marble laying, polishing, civil masonry or tile cutting. No agency commission or hidden pricing.
+          </p>
+          <div className="mt-3 flex items-center gap-2 p-2.5 bg-brand-50/60 rounded-xl border border-brand-100 text-brand-700 text-xs font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span>Direct phone number & WhatsApp available for instant hiring</span>
           </div>
         </div>
 
@@ -177,8 +174,8 @@ export const WorkerProfileScreen: React.FC = () => {
           onClick={handleBookNow}
           className="flex-1 py-3 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-95 text-white font-black text-xs transition shadow-md flex items-center justify-center gap-2"
         >
-          <Zap className="w-4 h-4 fill-white stroke-white" />
-          <span>Book Instantly</span>
+          <Calendar className="w-4 h-4" />
+          <span>Schedule Site Visit / Hire</span>
         </button>
       </div>
     </div>

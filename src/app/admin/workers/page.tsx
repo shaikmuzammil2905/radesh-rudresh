@@ -237,8 +237,8 @@ export default function WorkersAdminPage() {
                       <span className="font-medium text-gray-800">{w.city}</span>
                     </div>
                     <div>
-                      <span className="text-[9.5px] text-gray-400 block font-semibold">DAILY WAGE</span>
-                      <span className="font-black text-gray-900">₹{w.dailyRate}/d</span>
+                      <span className="text-[9.5px] text-gray-400 block font-semibold">EXPERIENCE</span>
+                      <span className="font-bold text-gray-900 text-xs">{w.experienceYears} Yrs</span>
                     </div>
                   </div>
 
@@ -280,7 +280,7 @@ export default function WorkersAdminPage() {
                   <th className="py-3 px-4 font-bold">Artisan Name</th>
                   <th className="py-3 px-4 font-bold">Specialty Trade</th>
                   <th className="py-3 px-4 font-bold">Location</th>
-                  <th className="py-3 px-4 font-bold">Daily Wage / Rate</th>
+                  <th className="py-3 px-4 font-bold">Contact</th>
                   <th className="py-3 px-4 font-bold">Experience</th>
                   <th className="py-3 px-4 font-bold">Status</th>
                   <th className="py-3 px-4 font-bold text-right">Actions</th>
@@ -315,7 +315,7 @@ export default function WorkersAdminPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-gray-600">{w.city}</td>
-                      <td className="py-3.5 px-4 font-black text-gray-900">₹{w.dailyRate}/day</td>
+                      <td className="py-3.5 px-4 font-semibold text-gray-900">{w.phone}</td>
                       <td className="py-3.5 px-4 text-gray-700 font-semibold">{w.experienceYears} Years</td>
                       <td className="py-3.5 px-4">
                         <span

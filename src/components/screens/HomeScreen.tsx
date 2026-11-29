@@ -17,6 +17,8 @@ import {
   Heart,
   CheckCircle2,
   Phone,
+  MessageSquare,
+  MessageCircle,
   Sparkles,
   Zap,
   X
@@ -589,20 +591,38 @@ export const HomeScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-xs font-black text-gray-900">
-                      ₹{worker.ratePerDay}
-                    </div>
-                    <div className="text-[9px] text-gray-500">/ Day</div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(`tel:${worker.phone.replace(/\s+/g, '')}`);
+                      }}
+                      className="p-1.5 rounded-lg border border-gray-200 text-blue-600 hover:bg-blue-50 transition"
+                      title="Call Worker"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(`https://wa.me/${worker.phone.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(worker.name)},%20I%20found%20your%20artisan%20profile%20on%20Radhesh%20%26%20Rudresh.`);
+                      }}
+                      className="p-1.5 rounded-lg border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition"
+                      title="WhatsApp Worker"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedWorker(worker);
-                        navigateTo('book-worker');
+                        navigateTo('worker-profile');
                       }}
-                      className="mt-1 px-3 py-1 bg-brand-500 hover:bg-brand-600 text-white rounded-lg text-[10px] font-bold shadow-2xs"
+                      className="px-2.5 py-1.5 bg-brand-500 hover:bg-brand-600 text-white rounded-lg text-[10.5px] font-bold shadow-2xs"
                     >
-                      Book
+                      View
                     </button>
                   </div>
                 </div>

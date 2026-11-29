@@ -27,7 +27,6 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
   const navItems = [
     { label: 'Home', href: '/worker', icon: Home },
     { label: 'Jobs', href: '/worker/jobs', icon: Briefcase },
-    { label: 'Earnings', href: '/worker/earnings', icon: Wallet },
     { label: 'Profile', href: '/worker/profile', icon: User },
   ];
 

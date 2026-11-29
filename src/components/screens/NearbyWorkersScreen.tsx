@@ -11,6 +11,7 @@ import {
   Clock,
   Zap,
   Phone,
+  MessageCircle,
   Navigation,
   ChevronRight,
   ShieldCheck,
@@ -238,9 +239,8 @@ export const NearbyWorkersScreen: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <span className="text-xs font-black text-brand-500">
-                        ₹{worker.ratePerDay}
-                        <span className="text-[9px] text-gray-500 font-normal"> / Day</span>
+                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold border border-emerald-200">
+                        Available
                       </span>
                     </div>
 
@@ -278,25 +278,35 @@ export const NearbyWorkersScreen: React.FC = () => {
 
                 {/* Bottom Action Row */}
                 <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-                  <span className="text-[10px] text-gray-400 line-clamp-1 max-w-[170px]">
+                  <span className="text-[10px] text-gray-400 line-clamp-1 max-w-[150px]">
                     Area: {worker.serviceArea}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        alert(`Calling ${worker.name}: ${worker.phone}`);
-                      }}
-                      className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:text-brand-500 hover:border-brand-500 transition"
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={`tel:${worker.phone || '+919848012345'}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="p-1.5 rounded-lg border border-gray-200 text-gray-700 hover:text-emerald-600 hover:border-emerald-500 transition"
                       aria-label="Call worker"
+                      title="Direct Phone Call"
                     >
                       <Phone className="w-3.5 h-3.5" />
-                    </button>
+                    </a>
+                    <a
+                      href={`https://wa.me/${(worker.phone || '919848012345').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hi ${worker.name}, I found your artisan profile on Radhesh & Rudresh and would like to hire you.`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition"
+                      aria-label="WhatsApp worker"
+                      title="Direct WhatsApp"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                    </a>
                     <button
                       onClick={(e) => handleInstantBook(e, worker)}
-                      className="px-3.5 py-1.5 bg-brand-500 hover:bg-brand-600 active:scale-95 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1"
+                      className="px-3 py-1.5 bg-brand-500 hover:bg-brand-600 active:scale-95 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1"
                     >
-                      <span>Book Now</span>
+                      <span>Connect</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -338,15 +348,17 @@ export const NearbyWorkersScreen: React.FC = () => {
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs font-black text-gray-900">₹{selectedMapWorker.ratePerDay}/Day</div>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold border border-emerald-200 block mb-1">
+                    Verified
+                  </span>
                   <button
                     onClick={() => {
                       setSelectedWorker(selectedMapWorker);
                       navigateTo('book-worker');
                     }}
-                    className="mt-1 px-3 py-1 bg-brand-500 text-white rounded-lg text-[10.5px] font-bold shadow-xs active:scale-95"
+                    className="px-3 py-1 bg-brand-500 text-white rounded-lg text-[10.5px] font-bold shadow-xs active:scale-95"
                   >
-                    Book Now
+                    View Details
                   </button>
                 </div>
               </div>

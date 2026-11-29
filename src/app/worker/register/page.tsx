@@ -191,21 +191,23 @@ export default function WorkerRegisterPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-gray-700 font-bold mb-1">Hourly Rate (₹/hr)</label>
+                <label className="block text-gray-700 font-bold mb-1">WhatsApp Number</label>
                 <input
-                  type="number"
-                  value={formData.ratePerHour}
-                  onChange={(e) => setFormData({ ...formData, ratePerHour: Number(e.target.value) })}
+                  type="tel"
+                  placeholder="+91 98480 12345"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   className="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-bold outline-none focus:border-brand-500 focus:bg-white transition"
                 />
               </div>
 
               <div>
-                <label className="block text-gray-700 font-bold mb-1">Daily Wage (₹/day)</label>
+                <label className="block text-gray-700 font-bold mb-1">Site Experience</label>
                 <input
                   type="number"
-                  value={formData.ratePerDay}
-                  onChange={(e) => setFormData({ ...formData, ratePerDay: Number(e.target.value) })}
+                  placeholder="5 Years"
+                  value={formData.experienceYears}
+                  onChange={(e) => setFormData({ ...formData, experienceYears: Number(e.target.value) })}
                   className="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-bold outline-none focus:border-brand-500 focus:bg-white transition"
                 />
               </div>
