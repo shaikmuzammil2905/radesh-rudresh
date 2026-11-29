@@ -30,7 +30,7 @@ export const AuthModal: React.FC = () => {
       <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl animate-slide-up p-5">
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2">
-            <img src="/assets/rr_monogram.png" alt="Logo" className="h-6 w-auto" />
+            <img src="/assets/brand_monogram_transparent.png" alt="Logo" className="h-6 w-auto" />
             <span className="font-bold text-xs uppercase tracking-wider text-brand-500">Radhesh & Rudresh</span>
           </div>
           <button

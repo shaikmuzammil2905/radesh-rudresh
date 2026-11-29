@@ -47,24 +47,16 @@ export const Header: React.FC<HeaderProps> = ({
           <Menu className="w-6 h-6 stroke-[2.2]" />
         </button>
 
-        {/* Centered Brand Logo */}
+        {/* Centered Brand Logo from image copy 30.png */}
         <div 
           onClick={() => navigateTo('home')} 
           className="flex flex-col items-center cursor-pointer select-none group"
         >
-          <div className="flex items-center gap-1.5">
-            <img 
-              src="/assets/rr_monogram.png" 
-              alt="Radhesh & Rudresh Logo" 
-              className="h-7 w-auto object-contain transition-transform group-hover:scale-105"
-            />
-          </div>
-          <div className="text-[10px] font-black tracking-wider text-brand-500 uppercase mt-0.5">
-            RADHESH & RUDRESH
-          </div>
-          <div className="text-[6.5px] font-medium tracking-tight text-gray-500 uppercase -mt-0.5">
-            INFRA DEVELOPERS PVT. LTD.
-          </div>
+          <img 
+            src="/assets/brand_logo_transparent.png" 
+            alt="Radhesh & Rudresh - Infra Developers Pvt. Ltd." 
+            className="h-10 w-auto object-contain transition-transform group-hover:scale-105"
+          />
         </div>
 
         {/* Cart Button */}

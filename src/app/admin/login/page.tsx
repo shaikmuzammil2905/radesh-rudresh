@@ -39,22 +39,16 @@ export default function AdminLoginPage() {
   return (
     <div className="w-full min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 flex flex-col justify-center items-center px-4 py-12 selection:bg-brand-500 selection:text-white font-sans">
       <div className="w-full max-w-md relative z-10">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-white border border-gray-200 shadow-xl mb-4">
+        {/* Brand Header with Official Logo from image copy 30.png */}
+        <div className="text-center mb-6">
+          <div className="flex justify-center mb-2">
             <img
-              src="/assets/rr_monogram.png"
-              alt="Radhesh & Rudresh"
-              className="w-12 h-12 object-contain"
+              src="/assets/brand_logo_official.png"
+              alt="Radhesh & Rudresh - Infra Developers Pvt. Ltd."
+              className="w-48 sm:w-52 h-auto object-contain mx-auto"
             />
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-wider uppercase">
-            RADHESH &amp; RUDRESH
-          </h1>
-          <p className="text-[11px] font-bold text-brand-600 tracking-widest uppercase mt-1">
-            INFRA DEVELOPERS PVT. LTD.
-          </p>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-[10.5px] font-semibold text-brand-700 mt-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-[10.5px] font-semibold text-brand-700 mt-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             <span>Enterprise CMS &amp; Administration Portal</span>
           </div>

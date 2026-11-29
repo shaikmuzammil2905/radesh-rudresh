@@ -76,14 +76,11 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             {/* Left: Brand Monogram & Title */}
             <div className="flex items-center gap-3">
               <Link href="/vendor" className="flex items-center gap-2.5 group">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-1.5 shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center p-1 shadow-xs group-hover:scale-105 transition-transform">
                   <img
-                    src="/assets/rr_monogram.png"
+                    src="/assets/brand_monogram_transparent.png"
                     alt="RR"
-                    className="w-full h-full object-contain filter brightness-200 invert"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLElement).style.display = 'none';
-                    }}
+                    className="w-full h-full object-contain"
                   />
                 </div>
                 <div>

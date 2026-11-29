@@ -37,8 +37,12 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-4 sm:px-8 py-3 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-3">
           <Link href="/worker" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
-              <HardHat className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center p-1 shadow-xs group-hover:scale-105 transition-transform">
+              <img
+                src="/assets/brand_monogram_transparent.png"
+                alt="RR"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <div className="text-xs font-black uppercase tracking-wider text-gray-900">

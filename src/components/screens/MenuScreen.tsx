@@ -177,7 +177,7 @@ export const MenuScreen: React.FC = () => {
         {/* Brand Statement Banner */}
         <div className="bg-slate-100/60 p-4 rounded-2xl border border-gray-200/60 text-center select-none">
           <div className="flex items-center justify-center gap-1.5 mb-1">
-            <img src="/assets/rr_monogram.png" alt="Logo" className="h-4 w-auto" />
+            <img src="/assets/brand_monogram_transparent.png" alt="Logo" className="h-5 w-auto" />
             <span className="text-[10px] font-black uppercase tracking-wider text-gray-800">
               RADHESH & RUDRESH
             </span>

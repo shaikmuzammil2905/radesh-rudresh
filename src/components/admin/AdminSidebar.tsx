@@ -79,14 +79,11 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
             onClick={() => onCloseMobile?.()}
             className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-1.5 shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-xl bg-white border border-slate-700/80 flex items-center justify-center p-1 shadow-sm group-hover:scale-105 transition-transform">
               <img
-                src="/assets/rr_monogram.png"
+                src="/assets/brand_monogram_transparent.png"
                 alt="Radhesh & Rudresh"
-                className="w-full h-full object-contain filter brightness-200 invert"
-                onError={(e) => {
-                  (e.currentTarget as HTMLElement).style.display = 'none';
-                }}
+                className="w-full h-full object-contain"
               />
             </div>
             <div>

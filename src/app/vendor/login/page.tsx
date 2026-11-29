@@ -79,29 +79,14 @@ export default function VendorLoginPage() {
 
       {/* Main Login Form matching image copy 25.png Screen 1 */}
       <div className="my-auto py-8 space-y-6">
-        {/* Monogram Brand Logo */}
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 p-2 shadow-lg shadow-brand-500/25 flex items-center justify-center">
+        {/* Official Corporate Logo from image copy 30.png */}
+        <div className="text-center space-y-1">
+          <div className="flex justify-center">
             <img
-              src="/assets/rr_monogram.png"
-              alt="Radhesh & Rudresh"
-              className="w-full h-full object-contain filter brightness-200 invert"
-              onError={(e) => {
-                (e.currentTarget as HTMLElement).style.display = 'none';
-              }}
+              src="/assets/brand_logo_official.png"
+              alt="Radhesh & Rudresh Infra Developers Pvt. Ltd."
+              className="w-44 sm:w-48 h-auto object-contain mx-auto transition-transform hover:scale-102"
             />
-          </div>
-
-          <div>
-            <h1 className="font-black text-sm tracking-wider text-gray-900 uppercase">
-              RADHESH & RUDRESH
-            </h1>
-            <p className="text-[9.5px] font-bold tracking-widest text-gray-400 uppercase">
-              INFRA DEVELOPERS PVT. LTD.
-            </p>
-            <p className="text-[8.5px] font-semibold text-brand-500 tracking-wider">
-              BUILDING TRUST. CREATING FUTURES.
-            </p>
           </div>
 
           <div className="pt-2">

@@ -79,32 +79,16 @@ export default function WorkerRegisterPage() {
   return (
     <div className="w-full min-h-screen bg-white text-gray-900 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-md w-full mx-auto space-y-6">
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <Link href="/worker" className="inline-flex flex-col items-center gap-2 group">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2.5 shadow-xl shadow-brand-500/25 group-hover:scale-105 transition-transform">
-              <img
-                src="/assets/rr_monogram.png"
-                alt="Radhesh & Rudresh"
-                className="w-full h-full object-contain filter brightness-200 invert"
-                onError={(e) => {
-                  (e.currentTarget as HTMLElement).style.display = 'none';
-                }}
-              />
-            </div>
-            <div>
-              <div className="font-black text-xs tracking-wider text-gray-900 uppercase">
-                RADHESH &amp; RUDRESH
-              </div>
-              <div className="text-[9.5px] font-bold tracking-widest text-gray-400 uppercase">
-                INFRA DEVELOPERS PVT. LTD.
-              </div>
-              <div className="text-[8.5px] font-semibold text-brand-500 tracking-wider">
-                BUILDING TRUST. CREATING FUTURES.
-              </div>
-            </div>
+        {/* Official Corporate Logo from image copy 30.png */}
+        <div className="text-center space-y-1">
+          <Link href="/worker" className="inline-flex flex-col items-center group">
+            <img
+              src="/assets/brand_logo_official.png"
+              alt="Radhesh & Rudresh Infra Developers Pvt. Ltd."
+              className="w-44 sm:w-48 h-auto object-contain mx-auto transition-transform group-hover:scale-102"
+            />
           </Link>
-          <div className="pt-1">
+          <div className="pt-2">
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-gray-900">
               Join as a Worker / Artisan
             </h1>

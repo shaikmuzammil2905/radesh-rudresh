@@ -101,14 +101,11 @@ export default function AllLoginsPage() {
         {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2 shadow-lg shadow-brand-500/25 group-hover:scale-105 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-white border border-gray-200 flex items-center justify-center p-1.5 shadow-sm group-hover:scale-105 transition-transform">
               <img
-                src="/assets/rr_monogram.png"
-                alt="RR"
-                className="w-full h-full object-contain filter brightness-200 invert"
-                onError={(e) => {
-                  (e.currentTarget as HTMLElement).style.display = 'none';
-                }}
+                src="/assets/brand_monogram_transparent.png"
+                alt="Radhesh & Rudresh"
+                className="w-full h-full object-contain"
               />
             </div>
             <div>

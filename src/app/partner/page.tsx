@@ -36,29 +36,17 @@ export default function PartnerLandingPage() {
         </span>
       </div>
 
-      {/* Hero Branding */}
-      <div className="px-6 py-4 text-center relative z-10 space-y-3">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 p-2.5 shadow-xl shadow-brand-500/25 flex items-center justify-center">
+      {/* Hero Branding with Official Logo from image copy 30.png */}
+      <div className="px-6 py-4 text-center relative z-10 space-y-2">
+        <div className="flex justify-center">
           <img
-            src="/assets/rr_monogram.png"
-            alt="Radhesh & Rudresh"
-            className="w-full h-full object-contain filter brightness-200 invert"
-            onError={(e) => {
-              (e.currentTarget as HTMLElement).style.display = 'none';
-            }}
+            src="/assets/brand_logo_official.png"
+            alt="Radhesh & Rudresh - Infra Developers Pvt. Ltd."
+            className="w-44 sm:w-48 h-auto object-contain mx-auto"
           />
         </div>
 
-        <div>
-          <h1 className="text-xl font-black tracking-tight text-gray-900 uppercase">
-            Radhesh &amp; Rudresh
-          </h1>
-          <p className="text-[11px] font-bold tracking-widest text-brand-600 uppercase mt-0.5">
-            Partner &amp; Logistics Portal
-          </p>
-        </div>
-
-        <p className="text-xs text-gray-600 leading-relaxed max-w-xs mx-auto">
+        <p className="text-xs text-gray-600 leading-relaxed max-w-xs mx-auto pt-1">
           Join Hyderabad’s fastest growing network of verified stone fitters, master artisans, and heavy crane transporters.
         </p>
       </div>
