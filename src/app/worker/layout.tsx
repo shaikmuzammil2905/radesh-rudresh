@@ -21,7 +21,7 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
   // If on login or register, don't show the dashboard shell navigation
   const isAuthPage = pathname === '/worker/login' || pathname === '/worker/register';
   if (isAuthPage) {
-    return <div className="min-h-screen bg-slate-900 text-white font-sans">{children}</div>;
+    return <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 text-gray-900 font-sans">{children}</div>;
   }
 
   const navItems = [
