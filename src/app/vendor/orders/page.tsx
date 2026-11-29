@@ -110,7 +110,7 @@ export default function VendorOrdersPage() {
   });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-4 max-w-5xl mx-auto font-sans">
+    <div className="w-full max-w-full overflow-x-hidden p-3 sm:p-6 lg:p-8 space-y-4 max-w-5xl mx-auto font-sans">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
@@ -127,7 +127,7 @@ export default function VendorOrdersPage() {
       )}
 
       {/* Status Tabs matching image copy 25.png Screen 5 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="w-full max-w-full overflow-x-auto pb-1.5 scrollbar-none flex items-center gap-2">
         {tabs.map((t) => {
           const isActive = activeTab === t.value;
           return (

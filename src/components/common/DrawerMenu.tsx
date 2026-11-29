@@ -165,38 +165,6 @@ export const DrawerMenu: React.FC = () => {
               </div>
               <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
             </button>
-
-            {/* Partner Portal Link (Workers & Riders) */}
-            <a
-              href="/partner"
-              target="_blank"
-              rel="noreferrer"
-              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 font-bold text-slate-800 transition bg-slate-50 border border-slate-200/80 mt-1"
-            >
-              <div className="flex items-center gap-3">
-                <Users className="w-4 h-4 text-brand-500" />
-                <span>Partner Portal (Workers & Riders)</span>
-              </div>
-              <span className="text-[9px] bg-slate-900 text-white px-2 py-0.5 rounded-full font-bold">
-                Join Network
-              </span>
-            </a>
-
-            {/* Admin CMS Portal Link */}
-            <a
-              href="/admin/dashboard"
-              target="_blank"
-              rel="noreferrer"
-              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-100 font-bold text-slate-800 transition bg-slate-50 border border-slate-200/80 mt-1"
-            >
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="w-4 h-4 text-brand-500" />
-                <span>Admin CMS Panel</span>
-              </div>
-              <span className="text-[9px] bg-brand-500 text-white px-2 py-0.5 rounded-full font-bold">
-                Enterprise
-              </span>
-            </a>
           </div>
 
           {/* Quick Categories Bar */}
@@ -226,14 +194,25 @@ export const DrawerMenu: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="p-3 border-t border-gray-100 bg-gray-50/50 space-y-2 text-xs">
+        <div className="p-3 border-t border-gray-100 bg-gray-50/50 space-y-1.5 text-xs">
           <button
             onClick={() => handleNav('support')}
             className="w-full flex items-center gap-2.5 p-2 rounded-xl text-gray-700 hover:text-brand-600 font-semibold"
           >
             <HelpCircle className="w-4 h-4 text-gray-400" />
-            <span>24x7 Help & Support</span>
+            <span>24x7 Help &amp; Support</span>
           </button>
+
+          <a
+            href="/logins"
+            className="w-full flex items-center justify-between p-2 rounded-xl text-gray-600 hover:text-brand-600 hover:bg-pink-50/60 font-semibold transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-brand-500" />
+              <span>All Portal Logins</span>
+            </div>
+            <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+          </a>
 
           <div 
             onClick={() => handleNav('splash')}

@@ -49,7 +49,7 @@ export default function VendorDashboardPage() {
   }, []);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-5xl mx-auto font-sans">
+    <div className="w-full max-w-full overflow-x-hidden p-3 sm:p-6 lg:p-8 space-y-5 max-w-5xl mx-auto font-sans">
       {/* Mobile Title Bar (for < md) */}
       <div className="flex md:hidden items-center justify-between pb-1">
         <div>

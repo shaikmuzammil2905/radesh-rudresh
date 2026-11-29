@@ -69,7 +69,7 @@ export default function VendorProfilePage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-4xl mx-auto font-sans">
+    <div className="w-full max-w-full overflow-x-hidden p-3 sm:p-6 lg:p-8 space-y-5 max-w-4xl mx-auto font-sans">
       {/* Top Header */}
       <div className="flex items-center justify-between pb-1">
         <div>

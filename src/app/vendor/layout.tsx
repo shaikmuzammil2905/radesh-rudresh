@@ -68,9 +68,9 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans w-full max-w-full overflow-x-hidden">
       {/* DESKTOP HEADER & TOP NAVIGATION */}
-      <header className="sticky top-0 z-30 bg-white border-b border-gray-100 shadow-2xs">
+      <header className="sticky top-0 z-30 bg-white border-b border-gray-100 shadow-2xs w-full max-w-full">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Left: Brand Monogram & Title */}
@@ -179,7 +179,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
       </header>
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 w-full max-w-7xl mx-auto pb-24 md:pb-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto overflow-x-hidden pb-24 md:pb-8">
         {children}
       </main>
 

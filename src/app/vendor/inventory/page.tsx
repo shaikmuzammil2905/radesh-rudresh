@@ -37,7 +37,7 @@ export default function VendorInventoryPage() {
       name: 'Cement (50 Kg)',
       stock: 320,
       minStock: 50,
-      image: '/assets/cat_marbles_grand.png',
+      image: '/assets/prod_cement.svg',
       unit: 'Bags',
     },
     {
@@ -45,7 +45,7 @@ export default function VendorInventoryPage() {
       name: 'TMT Steel Bar (12 mm)',
       stock: 28,
       minStock: 100,
-      image: '/assets/cat_granite_grand.png',
+      image: '/assets/prod_steel.svg',
       unit: 'Tons',
     },
     {
@@ -53,7 +53,7 @@ export default function VendorInventoryPage() {
       name: 'Red Bricks',
       stock: 450,
       minStock: 200,
-      image: '/assets/cat_natural_stones_grand.png',
+      image: '/assets/prod_bricks.svg',
       unit: '1,000 pcs',
     },
     {
@@ -61,7 +61,7 @@ export default function VendorInventoryPage() {
       name: 'Construction Sand',
       stock: 18,
       minStock: 100,
-      image: '/assets/cat_bathroom_grand.png',
+      image: '/assets/prod_sand.svg',
       unit: 'Tons',
     },
     {
@@ -118,11 +118,11 @@ export default function VendorInventoryPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-4 max-w-5xl mx-auto font-sans">
+    <div className="w-full max-w-full overflow-x-hidden p-3 sm:p-6 lg:p-8 space-y-4 max-w-5xl mx-auto font-sans">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
-          <h1 className="text-lg font-black text-gray-900 tracking-tight">Warehouse & Inventory</h1>
+          <h1 className="text-lg font-black text-gray-900 tracking-tight">Warehouse &amp; Inventory</h1>
           <p className="text-xs text-gray-500">Live quantity tracking with automated low-stock warnings</p>
         </div>
       </div>
@@ -157,7 +157,7 @@ export default function VendorInventoryPage() {
       </div>
 
       {/* Filter Tabs matching image copy 25.png Screen 7 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="w-full max-w-full overflow-x-auto pb-1.5 scrollbar-none flex items-center gap-2">
         {tabs.map((t) => {
           const isActive = activeTab === t.value;
           return (
