@@ -37,34 +37,31 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex flex-col justify-center items-center px-4 py-12 selection:bg-brand-500 selection:text-white">
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="w-full min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 flex flex-col justify-center items-center px-4 py-12 selection:bg-brand-500 selection:text-white font-sans">
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md shadow-2xl mb-4">
+          <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-white border border-gray-200 shadow-xl mb-4">
             <img
               src="/assets/rr_monogram.png"
               alt="Radhesh & Rudresh"
-              className="w-12 h-12 object-contain filter drop-shadow-md"
+              className="w-12 h-12 object-contain"
             />
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-wider uppercase">
-            RADHESH & RUDRESH
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-wider uppercase">
+            RADHESH &amp; RUDRESH
           </h1>
-          <p className="text-[11px] font-bold text-pink-400 tracking-widest uppercase mt-1">
+          <p className="text-[11px] font-bold text-brand-600 tracking-widest uppercase mt-1">
             INFRA DEVELOPERS PVT. LTD.
           </p>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10.5px] font-semibold text-slate-300 mt-3">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Enterprise CMS & Administration Portal</span>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-[10.5px] font-semibold text-brand-700 mt-3">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Enterprise CMS &amp; Administration Portal</span>
           </div>
         </div>
 
         {/* Login Card */}
-        <div className="bg-white/95 backdrop-blur-xl rounded-2xl p-6 sm:p-8 shadow-2xl border border-white/20">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-gray-200/50 border border-gray-100">
           <form onSubmit={handleLogin} className="space-y-4">
             {error && (
               <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">

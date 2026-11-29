@@ -176,17 +176,17 @@ function RegisterFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-gray-900 pb-20 max-w-md mx-auto shadow-xl">
+    <div className="w-full min-h-screen bg-slate-50 text-gray-900 pb-20 max-w-md mx-auto shadow-xl">
       {/* Top Header */}
-      <div className="bg-slate-900 text-white p-4 sticky top-0 z-30 flex items-center justify-between border-b border-slate-800">
+      <div className="bg-white text-gray-900 p-4 sticky top-0 z-30 flex items-center justify-between border-b border-gray-200 shadow-2xs">
         <button
           onClick={() => router.push('/partner')}
-          className="flex items-center gap-1.5 text-xs text-gray-300 hover:text-white"
+          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-900 font-bold transition cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
         </button>
-        <h1 className="text-xs font-bold uppercase tracking-wider text-brand-400">
+        <h1 className="text-xs font-bold uppercase tracking-wider text-brand-600">
           Partner Registration
         </h1>
         <span className="w-10" />
@@ -564,7 +564,7 @@ export default function PartnerRegisterPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-8 text-xs">
+        <div className="w-full min-h-screen bg-white text-gray-900 flex items-center justify-center p-8 text-xs font-sans">
           <Loader2 className="w-5 h-5 animate-spin text-brand-500 mr-2" />
           <span>Loading partner registration form...</span>
         </div>

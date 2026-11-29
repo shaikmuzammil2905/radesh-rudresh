@@ -96,18 +96,12 @@ export default function AllLoginsPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-slate-100 font-sans selection:bg-brand-500 selection:text-white py-8 px-4 sm:px-6 lg:px-8">
-      {/* Background ambient lighting */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
-      </div>
-
+    <div className="w-full min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 text-gray-900 font-sans selection:bg-brand-500 selection:text-white py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto relative z-10 space-y-8">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2 shadow-lg shadow-brand-500/30 group-hover:scale-105 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-500 via-pink-600 to-rose-500 flex items-center justify-center p-2 shadow-lg shadow-brand-500/25 group-hover:scale-105 transition-transform">
               <img
                 src="/assets/rr_monogram.png"
                 alt="RR"
@@ -118,10 +112,10 @@ export default function AllLoginsPage() {
               />
             </div>
             <div>
-              <div className="font-black text-sm tracking-wider text-white uppercase flex items-center gap-2">
+              <div className="font-black text-sm tracking-wider text-gray-900 uppercase flex items-center gap-2">
                 <span>RADHESH &amp; RUDRESH</span>
               </div>
-              <div className="text-[10px] font-bold tracking-widest text-brand-400 uppercase">
+              <div className="text-[10px] font-bold tracking-widest text-brand-600 uppercase">
                 ALL PORTAL LOGINS &amp; GATEWAYS
               </div>
             </div>
@@ -129,23 +123,23 @@ export default function AllLoginsPage() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-bold text-slate-300 transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-2xs transition"
           >
-            <User className="w-4 h-4 text-brand-400" />
+            <User className="w-4 h-4 text-brand-600" />
             <span>Open Customer Storefront</span>
           </Link>
         </div>
 
         {/* Hero Title */}
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand-500/10 border border-brand-500/20 text-brand-400 rounded-full text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-brand-50 border border-brand-200 text-brand-600 rounded-full text-xs font-bold">
             <KeyRound className="w-3.5 h-3.5" />
             <span>Unified Role-Based Authentication</span>
           </span>
-          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+          <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">
             Select Your Portal to Sign In
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">
             Direct access to Super Admin, Vendor Stores, Construction Workers, and Logistics Fleet with verified demo credentials.
           </p>
         </div>
@@ -157,7 +151,7 @@ export default function AllLoginsPage() {
             return (
               <div
                 key={portal.title}
-                className="bg-slate-900/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-xl hover:border-slate-700 transition flex flex-col justify-between space-y-4"
+                className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-100 shadow-xl shadow-gray-200/50 hover:shadow-2xl transition flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -168,7 +162,7 @@ export default function AllLoginsPage() {
                         <Icon className="w-6 h-6" />
                       </div>
                       <div>
-                        <h2 className="font-bold text-base sm:text-lg text-white">
+                        <h2 className="font-bold text-base sm:text-lg text-gray-900">
                           {portal.title}
                         </h2>
                         <span
@@ -180,34 +174,34 @@ export default function AllLoginsPage() {
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-400 leading-relaxed">
+                  <p className="text-xs text-gray-600 leading-relaxed">
                     {portal.description}
                   </p>
 
                   {/* Highlights */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-slate-300">
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-gray-600">
                     {portal.features.map((feat) => (
                       <div key={feat} className="flex items-center gap-1.5">
-                        <span className="w-1 h-1 rounded-full bg-brand-400 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0" />
                         <span className="truncate">{feat}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Quick Credentials Box */}
-                  <div className="bg-slate-950/80 rounded-2xl p-3 border border-slate-800/80 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+                  <div className="bg-slate-50 rounded-2xl p-3 border border-gray-200 space-y-2 text-xs">
+                    <div className="flex items-center justify-between text-[11px] text-gray-500 font-bold uppercase tracking-wider">
                       <span>Verified Demo Credentials</span>
                       <button
                         onClick={() =>
                           copyCreds(portal.title, `${portal.emailOrPhone} | ${portal.password}`)
                         }
-                        className="text-brand-400 hover:text-brand-300 flex items-center gap-1 text-[10px] font-bold cursor-pointer"
+                        className="text-brand-600 hover:text-brand-700 flex items-center gap-1 text-[10px] font-bold cursor-pointer"
                       >
                         {copiedKey === portal.title ? (
                           <>
-                            <Check className="w-3 h-3 text-emerald-400" />
-                            <span className="text-emerald-400">Copied!</span>
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span className="text-emerald-600">Copied!</span>
                           </>
                         ) : (
                           <>
@@ -219,14 +213,14 @@ export default function AllLoginsPage() {
                     </div>
 
                     <div className="space-y-1 font-mono text-[11.5px]">
-                      <div className="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                        <span className="text-slate-400 font-sans text-[10px]">ID / Email:</span>
-                        <span className="text-white font-bold">{portal.emailOrPhone}</span>
+                      <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200">
+                        <span className="text-gray-500 font-sans text-[10px]">ID / Email:</span>
+                        <span className="text-gray-900 font-bold">{portal.emailOrPhone}</span>
                       </div>
                       {portal.password && (
-                        <div className="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                          <span className="text-slate-400 font-sans text-[10px]">Password:</span>
-                          <span className="text-white font-bold">{portal.password}</span>
+                        <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200">
+                          <span className="text-gray-500 font-sans text-[10px]">Password:</span>
+                          <span className="text-gray-900 font-bold">{portal.password}</span>
                         </div>
                       )}
                     </div>
@@ -246,7 +240,7 @@ export default function AllLoginsPage() {
                   {portal.registerUrl && (
                     <Link
                       href={portal.registerUrl}
-                      className="w-full sm:w-auto py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition border border-slate-700 text-center cursor-pointer"
+                      className="w-full sm:w-auto py-3 px-4 bg-slate-50 hover:bg-slate-100 text-gray-700 font-bold rounded-xl text-xs transition border border-gray-200 text-center cursor-pointer"
                     >
                       Register
                     </Link>
@@ -258,7 +252,7 @@ export default function AllLoginsPage() {
         </div>
 
         {/* Customer Storefront Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
           <div className="space-y-1">
             <span className="text-xs font-bold uppercase text-brand-400 tracking-wider">
               Customer Storefront
@@ -266,7 +260,7 @@ export default function AllLoginsPage() {
             <h3 className="text-lg font-black text-white">
               Looking to Buy Marble Slabs or Book Workers?
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-300">
               Browse our complete catalog of Italian Marbles, Granites, Vitrified Tiles and hire on-demand master polishers.
             </p>
           </div>

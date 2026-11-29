@@ -31,7 +31,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
 
   // If on login page, render clean full-screen view without admin sidebar
   if (pathname === '/admin/login') {
-    return <div className="w-full min-h-screen bg-slate-900">{children}</div>;
+    return <div className="w-full min-h-screen bg-slate-50 text-gray-900 font-sans">{children}</div>;
   }
 
   const mobileNavItems = [

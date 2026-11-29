@@ -77,7 +77,7 @@ export default function WorkerRegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 text-gray-900 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="w-full min-h-screen bg-white text-gray-900 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-md w-full mx-auto space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">

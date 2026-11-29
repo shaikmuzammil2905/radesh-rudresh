@@ -22,7 +22,7 @@ export default function WorkerLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-pink-50/30 text-gray-900 flex flex-col justify-between p-4 sm:p-6 max-w-md mx-auto relative shadow-2xl overflow-hidden font-sans">
+    <div className="w-full min-h-screen bg-white text-gray-900 flex flex-col justify-between p-4 sm:p-6 max-w-md mx-auto relative font-sans">
       {/* Top Navigation */}
       <div className="pt-2 flex items-center justify-between">
         <Link
