@@ -25,8 +25,32 @@ import {
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Product, Partner, Vendor, Customer, ProductOrder } from '@/types';
 
+interface DashboardStats {
+  totalSales: number;
+  totalRevenue: number;
+  totalVendors: number;
+  totalCustomers: number;
+  totalWorkers: number;
+  pendingApprovals: number;
+  revenueChange: string;
+  salesChange: string;
+  vendorsChange: string;
+  customersChange: string;
+  totalOrders?: number;
+  newOrders?: number;
+  confirmedOrders?: number;
+  processingOrders?: number;
+  readyForPickupOrders?: number;
+  pickedUpOrders?: number;
+  outForDeliveryOrders?: number;
+  deliveredOrders?: number;
+  cancelledOrders?: number;
+  pendingPayments?: number;
+  [key: string]: any;
+}
+
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState<DashboardStats>({
     totalSales: 2846,
     totalRevenue: 48672000,
     totalVendors: 148,
@@ -37,6 +61,16 @@ export default function AdminDashboardPage() {
     salesChange: '+12.6%',
     vendorsChange: '+8.2%',
     customersChange: '+23.1%',
+    totalOrders: 0,
+    newOrders: 0,
+    confirmedOrders: 0,
+    processingOrders: 0,
+    readyForPickupOrders: 0,
+    pickedUpOrders: 0,
+    outForDeliveryOrders: 0,
+    deliveredOrders: 0,
+    cancelledOrders: 0,
+    pendingPayments: 0,
   });
 
   const [vendorApprovals, setVendorApprovals] = useState<Vendor[]>([]);
@@ -57,7 +91,7 @@ export default function AdminDashboardPage() {
       const res = await fetch('/api/cms/stats');
       if (res.ok) {
         const data = await res.json();
-        if (data.stats) setStats((prev) => ({ ...prev, ...data.stats }));
+        if (data.stats) setStats((prev: DashboardStats) => ({ ...prev, ...data.stats }));
         if (data.vendorApprovals) setVendorApprovals(data.vendorApprovals);
         if (data.workerApprovals) setWorkerApprovals(data.workerApprovals);
         if (data.products) setProducts(data.products);
@@ -324,6 +358,47 @@ export default function AdminDashboardPage() {
               <span>Review submissions &rarr;</span>
             </div>
           </Link>
+        </div>
+
+        {/* ORDER MANAGEMENT & DISPATCH OVERVIEW */}
+        <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-brand-600" />
+              <h3 className="text-sm font-black text-gray-900 uppercase tracking-wider">
+                Order Management &amp; Dispatch Overview
+              </h3>
+            </div>
+            <Link
+              href="/admin/orders"
+              className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+            >
+              <span>View All Orders ({stats.totalOrders ?? recentOrders.length})</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            {[
+              { label: 'Total Orders', count: stats.totalOrders ?? recentOrders.length, href: '/admin/orders?status=all', color: 'bg-slate-50 text-slate-900 border-slate-200' },
+              { label: 'New Orders', count: stats.newOrders ?? 0, href: '/admin/orders?status=Placed', color: 'bg-rose-50 text-rose-700 border-rose-200 font-bold' },
+              { label: 'Confirmed', count: stats.confirmedOrders ?? 0, href: '/admin/orders?status=Confirmed', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+              { label: 'Processing', count: stats.processingOrders ?? 0, href: '/admin/orders?status=Preparing', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+              { label: 'Ready for Pickup', count: stats.readyForPickupOrders ?? 0, href: '/admin/orders?status=Ready for Pickup', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+              { label: 'Picked Up', count: stats.pickedUpOrders ?? 0, href: '/admin/orders?status=Picked Up', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+              { label: 'Out for Delivery', count: stats.outForDeliveryOrders ?? 0, href: '/admin/orders?status=Out for Delivery', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+              { label: 'Delivered', count: stats.deliveredOrders ?? 0, href: '/admin/orders?status=Delivered', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+            ].map((s, idx) => (
+              <Link
+                key={idx}
+                href={s.href}
+                className={`p-3 rounded-xl border text-center transition hover:shadow-xs cursor-pointer block ${s.color}`}
+              >
+                <div className="text-[10px] uppercase font-bold tracking-wider opacity-80 truncate">{s.label}</div>
+                <div className="text-lg font-black mt-0.5">{s.count}</div>
+              </Link>
+            ))}
+          </div>
         </div>
 
         {/* ANALYTICS CHARTS ROW matching Reference UI */}

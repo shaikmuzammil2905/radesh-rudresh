@@ -20,6 +20,9 @@ import {
   CouponOffer,
   SupportTicket,
   WithdrawalRequest,
+  OrderStatus,
+  PickupLocationInfo,
+  DriverLiveLocation,
 } from '@/types';
 import {
   INITIAL_PRODUCTS,
@@ -812,18 +815,132 @@ export function deleteEnquiry(enquiryId: string): boolean {
 }
 
 // ---------------- ORDERS & BOOKINGS ----------------
+export const DEFAULT_CENTRAL_PICKUP: PickupLocationInfo = {
+  name: 'Radhesh & Rudresh Central Stockyard & Quarry Hub',
+  address: 'Plot 42, Marble Industrial Complex, Banjara Hills Rd 12, Hyderabad - 500034',
+  phone: '+91 98480 12345',
+  coordinates: [78.4357, 17.4156], // [lng, lat] Banjara Hills Hub
+};
+
 export function getOrders(): ProductOrder[] {
   return loadDatabase().orders;
+}
+
+export function getOrderById(id: string): ProductOrder | null {
+  const db = loadDatabase();
+  return db.orders.find((o) => o.id === id) || null;
 }
 
 export function saveOrder(order: ProductOrder): ProductOrder {
   const db = loadDatabase();
   const index = db.orders.findIndex((o) => o.id === order.id);
+
+  const enrichedOrder: ProductOrder = {
+    ...order,
+    pickupLocation: order.pickupLocation || DEFAULT_CENTRAL_PICKUP,
+    deliveryCoordinates: order.deliveryCoordinates || [78.3845, 17.4483], // Default Hitec City construction site
+    statusHistory: order.statusHistory || [
+      {
+        status: order.status || 'Placed',
+        timestamp: new Date().toISOString(),
+        notes: 'Order placed by customer via online portal.',
+        updatedBy: 'Customer',
+      },
+    ],
+  };
+
   if (index >= 0) {
-    db.orders[index] = order;
+    db.orders[index] = { ...db.orders[index], ...enrichedOrder };
   } else {
-    db.orders.unshift(order);
+    db.orders.unshift(enrichedOrder);
   }
+  addAuditLog('ORDER_SAVED', `Order #${order.id} for ₹${order.totalAmount} saved in database. Status: ${order.status}`);
+  saveDatabase(db);
+  return index >= 0 ? db.orders[index] : enrichedOrder;
+}
+
+export function updateOrderStatusAndSchedule(
+  orderId: string,
+  updates: {
+    status: OrderStatus;
+    scheduledDeliveryDate?: string;
+    scheduledDeliveryWeekday?: string;
+    scheduledDeliveryTime?: string;
+    deliveryNotes?: string;
+    updatedBy?: string;
+    trackingStep?: number;
+  }
+): ProductOrder | null {
+  const db = loadDatabase();
+  const order = db.orders.find((o) => o.id === orderId);
+  if (!order) return null;
+
+  order.status = updates.status;
+  if (updates.scheduledDeliveryDate !== undefined) {
+    order.scheduledDeliveryDate = updates.scheduledDeliveryDate;
+  }
+  if (updates.scheduledDeliveryWeekday !== undefined) {
+    order.scheduledDeliveryWeekday = updates.scheduledDeliveryWeekday;
+  }
+  if (updates.scheduledDeliveryTime !== undefined) {
+    order.scheduledDeliveryTime = updates.scheduledDeliveryTime;
+  }
+  if (updates.deliveryNotes !== undefined) {
+    order.deliveryNotes = updates.deliveryNotes;
+  }
+  if (updates.trackingStep !== undefined) {
+    order.trackingStep = updates.trackingStep;
+  } else {
+    const stepMap: Record<string, number> = {
+      Placed: 1,
+      Confirmed: 2,
+      Preparing: 3,
+      Packed: 3,
+      'Ready for Pickup': 4,
+      'Picked Up': 5,
+      'Out for Delivery': 6,
+      Dispatched: 6,
+      Delivered: 7,
+      Cancelled: 0,
+    };
+    order.trackingStep = stepMap[updates.status] ?? 1;
+  }
+
+  if (!order.statusHistory) {
+    order.statusHistory = [];
+  }
+  order.statusHistory.push({
+    status: updates.status,
+    timestamp: new Date().toISOString(),
+    notes: updates.deliveryNotes || `Status updated to ${updates.status}`,
+    updatedBy: updates.updatedBy || 'Admin',
+  });
+
+  addAuditLog(
+    'UPDATE_ORDER_STATUS',
+    `Order #${orderId} updated to ${updates.status}. Scheduled: ${order.scheduledDeliveryWeekday || ''} ${order.scheduledDeliveryDate || ''} (${order.scheduledDeliveryTime || ''})`,
+    updates.updatedBy || 'Admin'
+  );
+  saveDatabase(db);
+  return order;
+}
+
+export function updateOrderLiveLocation(
+  orderId: string,
+  coords: { latitude: number; longitude: number; accuracy?: number; active: boolean }
+): ProductOrder | null {
+  const db = loadDatabase();
+  const order = db.orders.find((o) => o.id === orderId);
+  if (!order) return null;
+
+  order.driverLocation = {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy: coords.accuracy,
+    updatedAt: new Date().toISOString(),
+    active: coords.active,
+  };
+
   saveDatabase(db);
   return order;
 }
@@ -852,6 +969,16 @@ export function getPayments(): PaymentRecord[] {
 export function recordPayment(payment: PaymentRecord): PaymentRecord {
   const db = loadDatabase();
   db.payments.unshift(payment);
+
+  if (payment.referenceId) {
+    const order = db.orders.find((o) => o.id === payment.referenceId || o.paymentId === payment.referenceId);
+    if (order) {
+      order.paymentStatus = 'Paid';
+      order.paymentId = payment.razorpayPaymentId;
+      addAuditLog('ORDER_PAYMENT_CAPTURED', `Order #${order.id} marked as Paid via Razorpay (${payment.razorpayPaymentId})`);
+    }
+  }
+
   addAuditLog('RECORD_PAYMENT', `Payment ₹${payment.amount} recorded for ${payment.customerName} (${payment.razorpayPaymentId})`);
   saveDatabase(db);
   return payment;

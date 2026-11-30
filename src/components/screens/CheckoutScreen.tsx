@@ -59,11 +59,16 @@ export const CheckoutScreen: React.FC = () => {
       siteAddress: `${selectedAddress.fullAddress}, ${selectedAddress.city} - ${selectedAddress.pincode}`,
       contactName,
       contactPhone,
+      customerName: contactName,
+      customerPhone: contactPhone,
       paymentMethod: method as any,
+      paymentStatus: method === 'Cash on Delivery' ? 'Pending' : 'Paid',
+      paymentId: paymentRef,
       subtotal: cartTotalAmount,
       deliveryCharges: delivery,
       totalAmount: grandTotal,
-      estimatedDelivery: '28 Nov 2026'
+      estimatedDelivery: 'Scheduled Dispatch',
+      deliveryCoordinates: [78.3845, 17.4483], // Default Hitec City construction site
     });
 
     setIsSubmitting(false);

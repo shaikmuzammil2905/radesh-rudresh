@@ -129,6 +129,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Orders & Bookings
   const [orders, setOrders] = useState<ProductOrder[]>(INITIAL_ORDERS);
   const [bookings, setBookings] = useState<WorkerBooking[]>(INITIAL_BOOKINGS);
+
+  // Sync real database orders and bookings on mount and interval
+  useEffect(() => {
+    const syncDbOrders = async () => {
+      try {
+        const res = await fetch('/api/cms/orders');
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.orders) && data.orders.length > 0) {
+            setOrders(data.orders);
+          }
+          if (Array.isArray(data.bookings) && data.bookings.length > 0) {
+            setBookings(data.bookings);
+          }
+        }
+      } catch {}
+    };
+    syncDbOrders();
+    const interval = setInterval(syncDbOrders, 5000);
+    return () => clearInterval(interval);
+  }, []);
   
   // Addresses
   const [addresses, setAddresses] = useState<Address[]>(SAVED_ADDRESSES);
@@ -228,7 +249,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       id: newId,
       createdAt: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
       status: 'Placed',
-      trackingStep: 1
+      trackingStep: 1,
+      pickupLocation: orderData.pickupLocation || {
+        name: 'Radhesh & Rudresh Central Stockyard & Quarry Hub',
+        address: 'Plot 42, Marble Industrial Complex, Banjara Hills Rd 12, Hyderabad - 500034',
+        phone: '+91 98480 12345',
+        coordinates: [78.4357, 17.4156],
+      },
+      deliveryCoordinates: orderData.deliveryCoordinates || [78.3845, 17.4483],
+      statusHistory: [
+        {
+          status: 'Placed',
+          timestamp: new Date().toISOString(),
+          notes: 'Customer placed marble order via checkout.',
+          updatedBy: 'Customer',
+        },
+      ],
     };
     setOrders((prev) => [newOrder, ...prev]);
     setLastConfirmedOrder(newOrder);

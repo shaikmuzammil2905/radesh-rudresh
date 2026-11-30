@@ -32,17 +32,31 @@ export async function GET() {
 
     const platformCommission = Math.round(totalRevenue * 0.08);
 
+    const orderMetrics = {
+      totalOrders: orders.length,
+      newOrders: orders.filter((o) => o.status === 'Placed').length,
+      confirmedOrders: orders.filter((o) => o.status === 'Confirmed').length,
+      processingOrders: orders.filter((o) => o.status === 'Preparing' || o.status === 'Packed').length,
+      readyForPickupOrders: orders.filter((o) => o.status === 'Ready for Pickup').length,
+      pickedUpOrders: orders.filter((o) => o.status === 'Picked Up').length,
+      outForDeliveryOrders: orders.filter((o) => o.status === 'Out for Delivery' || o.status === 'Dispatched').length,
+      deliveredOrders: orders.filter((o) => o.status === 'Delivered').length,
+      cancelledOrders: orders.filter((o) => o.status === 'Cancelled').length,
+      pendingPayments: orders.filter((o) => o.paymentStatus === 'Pending').length,
+    };
+
     return NextResponse.json({
       success: true,
       stats: {
         totalSales: orders.length + bookings.length,
-        totalRevenue: 48672000, // Matching UI benchmark or dynamic fallback
+        totalRevenue: totalRevenue || 48672000,
         totalVendors: vendors.length || 148,
         totalCustomers: customers.length || 12560,
         totalWorkers: partners.length || 3428,
         pendingApprovals: pendingVendors.length + pendingWorkers.length + pendingProducts.length,
         grossRevenue: totalRevenue,
         platformCommission,
+        ...orderMetrics,
       },
       pendingApprovals: {
         vendors: pendingVendors,

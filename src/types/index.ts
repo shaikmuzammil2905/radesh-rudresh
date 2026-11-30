@@ -103,11 +103,43 @@ export interface WorkerBooking {
   paymentStatus?: 'Pending' | 'Paid' | 'Advance Paid';
 }
 
-export type OrderStatus = 'Placed' | 'Confirmed' | 'Packed' | 'Dispatched' | 'Delivered' | 'Cancelled';
+export type OrderStatus =
+  | 'Placed'
+  | 'Confirmed'
+  | 'Preparing'
+  | 'Packed'
+  | 'Ready for Pickup'
+  | 'Picked Up'
+  | 'Out for Delivery'
+  | 'Dispatched'
+  | 'Delivered'
+  | 'Cancelled';
 
 export interface CartItem {
   product: Product;
   areaSqFt: number;
+}
+
+export interface OrderStatusHistoryItem {
+  status: OrderStatus;
+  timestamp: string;
+  notes?: string;
+  updatedBy?: string;
+}
+
+export interface PickupLocationInfo {
+  name: string;
+  address: string;
+  phone: string;
+  coordinates: [number, number]; // [lng, lat]
+}
+
+export interface DriverLiveLocation {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  updatedAt: string;
+  active: boolean;
 }
 
 export interface ProductOrder {
@@ -122,6 +154,7 @@ export interface ProductOrder {
   contactPhone: string;
   customerName?: string;
   customerPhone?: string;
+  customerEmail?: string;
   paymentMethod: 'UPI' | 'Credit/Debit Card' | 'Net Banking' | 'Cash on Delivery' | 'Razorpay Online';
   subtotal: number;
   deliveryCharges: number;
@@ -132,6 +165,14 @@ export interface ProductOrder {
   trackingStep?: number;
   paymentId?: string;
   paymentStatus?: 'Pending' | 'Paid' | 'Advance Paid';
+  pickupLocation?: PickupLocationInfo;
+  deliveryCoordinates?: [number, number]; // [lng, lat]
+  scheduledDeliveryDate?: string;
+  scheduledDeliveryWeekday?: string;
+  scheduledDeliveryTime?: string;
+  deliveryNotes?: string;
+  statusHistory?: OrderStatusHistoryItem[];
+  driverLocation?: DriverLiveLocation;
 }
 
 export interface Address {

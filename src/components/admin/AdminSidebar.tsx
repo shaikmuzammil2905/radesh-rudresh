@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -23,6 +23,10 @@ import {
   Headphones,
   Tag,
   Building2,
+  Truck,
+  ChevronDown,
+  ChevronRight,
+  CircleDot
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -33,6 +37,26 @@ interface SidebarProps {
 export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApprovalsCount = 12 }) => {
   const pathname = usePathname();
   const router = useRouter();
+  const [orderMenuOpen, setOrderMenuOpen] = useState(true);
+  const [newOrdersCount, setNewOrdersCount] = useState(0);
+
+  useEffect(() => {
+    async function checkNewOrders() {
+      try {
+        const res = await fetch('/api/cms/orders');
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.orders)) {
+            const placed = data.orders.filter((o: any) => o.status === 'Placed').length;
+            setNewOrdersCount(placed);
+          }
+        }
+      } catch {}
+    }
+    checkNewOrders();
+    const interval = setInterval(checkNewOrders, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Core Navigation Items matching Reference UI and Scope of Work
   const primaryNav = [
@@ -41,7 +65,6 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
     { label: 'Workers', href: '/admin/workers', icon: Users },
     { label: 'Customers', href: '/admin/customers', icon: UserCheck },
     { label: 'Products', href: '/admin/products', icon: PackageCheck },
-    { label: 'Orders', href: '/admin/orders', icon: ShoppingBag },
     { label: 'Sales', href: '/admin/sales', icon: TrendingUp },
     {
       label: 'Approvals',
@@ -52,6 +75,19 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
     { label: 'Reports', href: '/admin/reports', icon: FileBarChart2 },
     { label: 'Wallet', href: '/admin/wallet', icon: Wallet },
     { label: 'Settings', href: '/admin/settings', icon: Settings },
+  ];
+
+  // Dedicated ORDER MANAGEMENT Sub-Workflow
+  const orderSubNav = [
+    { label: 'All Orders', href: '/admin/orders?status=all' },
+    { label: 'New Orders', href: '/admin/orders?status=Placed', badge: newOrdersCount > 0 ? String(newOrdersCount) : undefined },
+    { label: 'Confirmed Orders', href: '/admin/orders?status=Confirmed' },
+    { label: 'Preparing Orders', href: '/admin/orders?status=Preparing' },
+    { label: 'Ready for Pickup', href: '/admin/orders?status=Ready for Pickup' },
+    { label: 'Picked Up', href: '/admin/orders?status=Picked Up' },
+    { label: 'Out for Delivery', href: '/admin/orders?status=Out for Delivery' },
+    { label: 'Delivered', href: '/admin/orders?status=Delivered' },
+    { label: 'Cancelled Orders', href: '/admin/orders?status=Cancelled' },
   ];
 
   // Additional Operations Tools
@@ -141,6 +177,51 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
               </Link>
             );
           })}
+
+          {/* Dedicated ORDER MANAGEMENT Section */}
+          <div className="pt-3 pb-1">
+            <button
+              onClick={() => setOrderMenuOpen(!orderMenuOpen)}
+              className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400 hover:text-white transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2 text-brand-400">
+                <Truck className="w-3.5 h-3.5" />
+                <span>ORDER MANAGEMENT</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {newOrdersCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white animate-pulse">
+                    {newOrdersCount} NEW
+                  </span>
+                )}
+                {orderMenuOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              </div>
+            </button>
+
+            {orderMenuOpen && (
+              <div className="mt-1 space-y-0.5 pl-2 border-l border-slate-800 ml-3">
+                {orderSubNav.map((sub) => (
+                  <Link
+                    key={sub.label}
+                    href={sub.href}
+                    onClick={() => onCloseMobile?.()}
+                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                      sub.badge
+                        ? 'text-rose-400 hover:text-rose-300 font-bold bg-rose-500/10'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <span>{sub.label}</span>
+                    {sub.badge && (
+                      <span className="px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[9px] font-black animate-pulse">
+                        {sub.badge}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="px-3 pt-4 pb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
             Operations & Media
