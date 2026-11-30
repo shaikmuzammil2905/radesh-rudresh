@@ -57,14 +57,39 @@ interface CMSDatabase {
   auditLogs: AuditLog[];
 }
 
-// Check if PostgreSQL RDS is actively configured
+// Check if PostgreSQL RDS is actively configured and reachable (guards against placeholder values)
 function isPostgresConfigured(): boolean {
-  return Boolean(
+  const url =
     process.env.DATABASE_URL ||
     process.env.POSTGRES_URL ||
     process.env.RDS_CONNECTION_STRING ||
-    (process.env.PGHOST && process.env.PGHOST !== 'localhost')
-  );
+    '';
+
+  const host = process.env.PGHOST || '';
+
+  // If no URL and no remote host, do not treat as configured
+  if (!url && (!host || host === 'localhost' || host === '127.0.0.1')) {
+    return false;
+  }
+
+  // Check for dummy placeholder strings
+  const isPlaceholder = (str: string) =>
+    str.includes('your-rds-endpoint') ||
+    str.includes('your_db_password') ||
+    str.includes('your_password') ||
+    str.includes('placeholder') ||
+    str.includes('example.com') ||
+    str.includes('[REDACTED]');
+
+  if (url && isPlaceholder(url)) {
+    return false;
+  }
+
+  if (host && isPlaceholder(host)) {
+    return false;
+  }
+
+  return true;
 }
 
 // Fallback JSON persistence for offline/build environments

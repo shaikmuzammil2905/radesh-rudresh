@@ -68,8 +68,12 @@ export async function query<T extends QueryResultRow = any>(
       console.log('Executed query', { text, duration, rows: res.rowCount });
     }
     return res;
-  } catch (error) {
-    console.error('PostgreSQL query execution error:', { text, error });
+  } catch (error: any) {
+    if (error?.code === 'ENOTFOUND' || error?.code === 'ECONNREFUSED' || error?.code === 'EHOSTUNREACH') {
+      console.warn(`PostgreSQL RDS offline or unresolved host (${error?.code}): fallback to local CMS`);
+    } else {
+      console.warn('PostgreSQL query execution warning:', { text, message: error?.message });
+    }
     throw error;
   }
 }

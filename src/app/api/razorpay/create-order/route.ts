@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createRazorpayOrder } from '@/lib/razorpay';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function POST(req: Request) {
   try {
     const { amount, receipt, notes } = await req.json();

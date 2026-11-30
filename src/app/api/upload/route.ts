@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { uploadBufferToS3, listS3Objects } from '@/lib/s3';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const files = await listS3Objects('media/');
