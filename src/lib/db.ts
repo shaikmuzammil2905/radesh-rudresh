@@ -33,7 +33,7 @@ import {
   INITIAL_ORDERS,
   INITIAL_BOOKINGS,
 } from '@/data/mockData';
-import { query } from '@/lib/postgres';
+import { query, isDatabaseTemporarilyUnavailable } from '@/lib/postgres';
 
 interface CMSDatabase {
   products: Product[];
@@ -59,6 +59,10 @@ interface CMSDatabase {
 
 // Check if PostgreSQL RDS is actively configured and reachable (guards against placeholder values)
 function isPostgresConfigured(): boolean {
+  if (isDatabaseTemporarilyUnavailable()) {
+    return false;
+  }
+
   const url =
     process.env.DATABASE_URL ||
     process.env.POSTGRES_URL ||
@@ -101,7 +105,7 @@ function getDbFilePath(): string {
       if (fs.existsSync(srcPath)) {
         try {
           fs.copyFileSync(srcPath, tmpPath);
-        } catch {}
+        } catch { }
       }
     }
     return tmpPath;
@@ -470,7 +474,7 @@ function loadFallbackDatabase(): CMSDatabase {
       inMemoryDB = JSON.parse(data);
       return inMemoryDB!;
     }
-  } catch {}
+  } catch { }
 
   inMemoryDB = {
     products: INITIAL_PRODUCTS,
@@ -500,7 +504,7 @@ function saveFallbackDatabase(db: CMSDatabase): void {
   inMemoryDB = db;
   try {
     fs.writeFileSync(DB_FILE_PATH, JSON.stringify(db, null, 2), 'utf-8');
-  } catch {}
+  } catch { }
 }
 
 export const DEFAULT_CENTRAL_PICKUP: PickupLocationInfo = {
@@ -518,7 +522,7 @@ function mapOrderRow(row: any): ProductOrder {
   const pickup = typeof row.pickup_location === 'string' ? JSON.parse(row.pickup_location) : (row.pickup_location || DEFAULT_CENTRAL_PICKUP);
   const deliveryCoords = typeof row.delivery_coordinates === 'string' ? JSON.parse(row.delivery_coordinates) : (row.delivery_coordinates || [78.3845, 17.4483]);
   const driverLoc = typeof row.driver_location === 'string' ? JSON.parse(row.driver_location) : row.driver_location;
-  
+
   let parsedItems = [];
   if (Array.isArray(row.items)) {
     parsedItems = row.items.map((it: any) => ({
@@ -573,6 +577,7 @@ function mapOrderRow(row: any): ProductOrder {
 
 function mapProductRow(row: any): Product {
   const gallery = typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery || []);
+  const features = typeof row.features === 'string' ? JSON.parse(row.features) : (row.features || {});
   const price = Number(row.price_per_sqft);
   const comm = Number(row.commission_percent || 8);
   return {
@@ -585,22 +590,22 @@ function mapProductRow(row: any): Product {
     reviewCount: Number(row.review_count || 120),
     stockStatus: (row.status || 'In Stock') as any,
     availableStockSqFt: Number(row.stock_sqft || 5000),
-    vendorName: row.vendor_name || 'Radhesh & Rudresh Quarry Division',
-    vendorLocation: row.vendor_location || 'Hyderabad',
-    type: row.type || 'Natural Stone',
-    finish: row.finish || 'Polished High Gloss',
-    thickness: row.thickness || '18mm - 20mm',
-    usage: row.usage || 'Flooring, Countertops, Wall Cladding',
+    vendorName: row.vendor_name || features.vendorName || 'Radhesh & Rudresh Quarry Division',
+    vendorLocation: row.vendor_location || features.vendorLocation || 'Hyderabad',
+    type: row.type || features.type || 'Natural Stone',
+    finish: row.finish || features.finish || 'Polished High Gloss',
+    thickness: row.thickness || features.thickness || '18mm - 20mm',
+    usage: row.usage || features.usage || 'Flooring, Countertops, Wall Cladding',
     description: row.description || '',
     image: row.image || '/assets/prod_italian_statuario_grand.png',
     galleryImages: Array.isArray(gallery) && gallery.length > 0 ? gallery : [row.image || '/assets/prod_italian_statuario_grand.png'],
-    featured: Boolean(row.featured),
-    bestSeller: Boolean(row.best_seller),
+    featured: Boolean(row.featured ?? features.featured),
+    bestSeller: Boolean(row.best_seller ?? features.bestSeller),
     vendorBasePrice: price,
     commissionPercent: comm,
     commissionAmount: Math.round((price * comm) / 100),
     approvalStatus: row.approval_status || 'Approved',
-    published: true,
+    published: row.published !== undefined ? Boolean(row.published) : (features.published !== undefined ? Boolean(features.published) : true),
   };
 }
 
@@ -713,9 +718,23 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function saveProduct(product: Product): Promise<Product> {
+  const id = product.id || `prod-${Date.now()}`;
+  product.id = id;
+
+  const featuresData = {
+    vendorName: product.vendorName,
+    vendorLocation: product.vendorLocation,
+    type: product.type,
+    finish: product.finish,
+    thickness: product.thickness,
+    usage: product.usage,
+    featured: Boolean(product.featured),
+    bestSeller: Boolean(product.bestSeller),
+    published: product.published !== false,
+  };
+
   if (isPostgresConfigured()) {
     try {
-      const id = product.id || `prod-${Date.now()}`;
       await query(
         `INSERT INTO products (
           id, vendor_id, name, category, price_per_sqft, rating, review_count,
@@ -750,7 +769,7 @@ export async function saveProduct(product: Product): Promise<Product> {
           product.availableStockSqFt || 5000,
           50,
           product.description || '',
-          JSON.stringify([]),
+          JSON.stringify(featuresData),
           product.image || '/assets/prod_italian_statuario_grand.png',
           JSON.stringify(product.galleryImages || []),
           product.stockStatus || 'In Stock',
@@ -758,7 +777,6 @@ export async function saveProduct(product: Product): Promise<Product> {
           product.commissionPercent || 8,
         ]
       );
-      product.id = id;
       return product;
     } catch (err) {
       console.warn('PostgreSQL saveProduct error, using fallback:', (err as any).message);
@@ -770,7 +788,6 @@ export async function saveProduct(product: Product): Promise<Product> {
   if (index >= 0) {
     db.products[index] = product;
   } else {
-    product.id = product.id || `prod-${Date.now()}`;
     db.products.unshift(product);
   }
   saveFallbackDatabase(db);
@@ -1783,7 +1800,7 @@ export async function getProjects(): Promise<Project[]> {
           featured: Boolean(r.featured),
         }));
       }
-    } catch (err) {}
+    } catch (err) { }
   }
   return loadFallbackDatabase().projects;
 }

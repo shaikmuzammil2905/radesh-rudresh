@@ -29,13 +29,23 @@ export default function ApprovalsAdminPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/cms/stats');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.vendorApprovals) setVendors(data.vendorApprovals);
-        if (data.workerApprovals) setWorkers(data.workerApprovals);
-        if (data.products) {
-          setProducts(data.products.filter((p: Product) => p.approvalStatus === 'Pending'));
+      const [statsRes, productsRes] = await Promise.all([
+        fetch('/api/cms/stats', { cache: 'no-store' }),
+        fetch('/api/cms/products?approvalStatus=Pending', { cache: 'no-store' }),
+      ]);
+
+      if (statsRes.ok) {
+        const data = await statsRes.json();
+        const pVendors = data.pendingApprovals?.vendors || data.vendorApprovals || [];
+        const pWorkers = data.pendingApprovals?.workers || data.workerApprovals || [];
+        setVendors(pVendors);
+        setWorkers(pWorkers);
+      }
+
+      if (productsRes.ok) {
+        const prodData = await productsRes.json();
+        if (prodData.success && Array.isArray(prodData.products)) {
+          setProducts(prodData.products);
         }
       }
     } catch (e) {
@@ -82,15 +92,30 @@ export default function ApprovalsAdminPage() {
   const handleProductApprove = async (p: Product) => {
     try {
       const res = await fetch('/api/cms/products', {
-        method: 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...p, approvalStatus: 'Approved', published: true }),
+        body: JSON.stringify({ id: p.id, approvalStatus: 'Approved', published: true }),
       });
       if (res.ok) {
         setProducts((prev) => prev.filter((item) => item.id !== p.id));
       }
     } catch {
       alert('Failed to approve product');
+    }
+  };
+
+  const handleProductReject = async (p: Product) => {
+    try {
+      const res = await fetch('/api/cms/products', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: p.id, approvalStatus: 'Rejected', published: false }),
+      });
+      if (res.ok) {
+        setProducts((prev) => prev.filter((item) => item.id !== p.id));
+      }
+    } catch {
+      alert('Failed to reject product');
     }
   };
 
@@ -293,10 +318,17 @@ export default function ApprovalsAdminPage() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleProductApprove(p)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5"
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Publish to Customer App</span>
+                      </button>
+                      <button
+                        onClick={() => handleProductReject(p)}
+                        className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Reject</span>
                       </button>
                     </div>
                   </div>

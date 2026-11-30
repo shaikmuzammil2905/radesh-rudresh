@@ -53,7 +53,7 @@ export default function AdminProductsPage() {
 
   const fetchProducts = async () => {
     try {
-      const res = await fetch('/api/cms/products');
+      const res = await fetch('/api/cms/products', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setProducts(data.products || []);
@@ -95,6 +95,8 @@ export default function AdminProductsPage() {
       image: '/assets/prod_italian_white_grand.png',
       featured: false,
       bestSeller: false,
+      approvalStatus: 'Approved',
+      published: true,
     });
     setIsModalOpen(true);
   };

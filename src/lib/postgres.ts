@@ -1,6 +1,19 @@
 import { Pool, PoolConfig, QueryResult, QueryResultRow } from 'pg';
 
 let pool: Pool | null = null;
+let lastConnectionFailureTime = 0;
+const COOLDOWN_MS = 30000; // 30s cooldown before retrying if host resolution or network failed
+
+export function isDatabaseTemporarilyUnavailable(): boolean {
+  if (lastConnectionFailureTime > 0) {
+    if (Date.now() - lastConnectionFailureTime < COOLDOWN_MS) {
+      return true;
+    }
+    // Cooldown expired, allow retry
+    lastConnectionFailureTime = 0;
+  }
+  return false;
+}
 
 export function getPool(): Pool {
   if (!pool) {
@@ -59,6 +72,10 @@ export async function query<T extends QueryResultRow = any>(
   text: string,
   params?: any[]
 ): Promise<QueryResult<T>> {
+  if (isDatabaseTemporarilyUnavailable()) {
+    throw new Error('Database temporarily marked unavailable (cooldown active)');
+  }
+
   const start = Date.now();
   const clientPool = getPool();
   try {
@@ -69,8 +86,14 @@ export async function query<T extends QueryResultRow = any>(
     }
     return res;
   } catch (error: any) {
-    if (error?.code === 'ENOTFOUND' || error?.code === 'ECONNREFUSED' || error?.code === 'EHOSTUNREACH') {
-      console.warn(`PostgreSQL RDS offline or unresolved host (${error?.code}): fallback to local CMS`);
+    if (
+      error?.code === 'ENOTFOUND' ||
+      error?.code === 'ECONNREFUSED' ||
+      error?.code === 'EHOSTUNREACH' ||
+      error?.code === 'ETIMEDOUT'
+    ) {
+      lastConnectionFailureTime = Date.now();
+      console.warn(`PostgreSQL RDS offline or unresolved host (${error?.code}): entering cooldown, fallback to local CMS`);
     } else {
       console.warn('PostgreSQL query execution warning:', { text, message: error?.message });
     }

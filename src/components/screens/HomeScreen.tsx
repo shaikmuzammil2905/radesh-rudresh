@@ -68,12 +68,15 @@ export const HomeScreen: React.FC = () => {
       })
       .catch(() => {});
 
-    fetch('/api/cms/products', { cache: 'no-store' })
+    fetch('/api/cms/products?storefront=true', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.products && data.products.length > 0) {
-          const featured = data.products.filter((p: Product) => p.bestSeller || p.featured);
-          setBestSellers(featured.length > 0 ? featured.slice(0, 4) : data.products.slice(0, 4));
+          const activeProducts = data.products.filter(
+            (p: Product) => p.published !== false && (p.approvalStatus === undefined || p.approvalStatus === 'Approved')
+          );
+          const featured = activeProducts.filter((p: Product) => p.bestSeller || p.featured);
+          setBestSellers(featured.length > 0 ? featured.slice(0, 4) : activeProducts.slice(0, 4));
         }
       })
       .catch(() => {});

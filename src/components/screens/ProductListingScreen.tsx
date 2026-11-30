@@ -35,7 +35,7 @@ export const ProductListingScreen: React.FC = () => {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
 
   React.useEffect(() => {
-    fetch('/api/cms/products')
+    fetch('/api/cms/products?storefront=true', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.products && data.products.length > 0) {
