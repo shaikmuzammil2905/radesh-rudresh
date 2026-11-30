@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   XCircle,
@@ -15,6 +16,7 @@ import {
   Eye,
   Check,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Vendor, Partner, Product } from '@/types';
@@ -94,7 +96,11 @@ export default function ApprovalsAdminPage() {
       const res = await fetch('/api/cms/products', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: p.id, approvalStatus: 'Approved', published: true }),
+        body: JSON.stringify({
+          id: p.id,
+          action: 'publish',
+          adminFinalPrice: p.adminFinalPrice || p.pricePerSqFt,
+        }),
       });
       if (res.ok) {
         setProducts((prev) => prev.filter((item) => item.id !== p.id));
@@ -109,7 +115,11 @@ export default function ApprovalsAdminPage() {
       const res = await fetch('/api/cms/products', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: p.id, approvalStatus: 'Rejected', published: false }),
+        body: JSON.stringify({
+          id: p.id,
+          action: 'reject',
+          adminFeedback: 'Submission declined by admin review.',
+        }),
       });
       if (res.ok) {
         setProducts((prev) => prev.filter((item) => item.id !== p.id));
@@ -290,9 +300,18 @@ export default function ApprovalsAdminPage() {
         {/* Tab 3: Product Approvals */}
         {activeTab === 'products' && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-700">Vendor Submitted Marble Listings</span>
-              <button onClick={loadData} className="text-xs font-bold text-brand-500 flex items-center gap-1">
+            <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-gray-700">Vendor Submitted Marble Listings</span>
+                <Link
+                  href="/admin/vendor-requests"
+                  className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1 bg-brand-50 px-2.5 py-1 rounded-lg transition"
+                >
+                  <span>Open Full Price Review Engine</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+              <button onClick={loadData} className="text-xs font-bold text-brand-500 flex items-center gap-1 self-end sm:self-auto">
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Refresh</span>
               </button>

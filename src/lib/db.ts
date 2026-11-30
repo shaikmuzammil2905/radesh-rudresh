@@ -23,6 +23,7 @@ import {
   OrderStatus,
   PickupLocationInfo,
   DriverLiveLocation,
+  ProductPriceHistory,
 } from '@/types';
 import {
   INITIAL_PRODUCTS,
@@ -578,14 +579,20 @@ function mapOrderRow(row: any): ProductOrder {
 function mapProductRow(row: any): Product {
   const gallery = typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery || []);
   const features = typeof row.features === 'string' ? JSON.parse(row.features) : (row.features || {});
-  const price = Number(row.price_per_sqft);
+  const price = Number(row.price_per_sqft || row.admin_final_price || features.adminFinalPrice || 350);
+  const vPrice = Number(row.vendor_price ?? features.vendorPrice ?? row.vendor_base_price ?? price);
   const comm = Number(row.commission_percent || 8);
+  const isPub = row.published !== undefined ? Boolean(row.published) : (features.published !== undefined ? Boolean(features.published) : (row.approval_status === 'Published' || features.approvalStatus === 'Published'));
+
   return {
     id: row.id,
     vendorId: row.vendor_id || undefined,
     name: row.name,
     category: row.category,
     pricePerSqFt: price,
+    adminFinalPrice: price,
+    vendorPrice: vPrice,
+    vendorBasePrice: vPrice,
     rating: Number(row.rating || 4.8),
     reviewCount: Number(row.review_count || 120),
     stockStatus: (row.status || 'In Stock') as any,
@@ -601,11 +608,15 @@ function mapProductRow(row: any): Product {
     galleryImages: Array.isArray(gallery) && gallery.length > 0 ? gallery : [row.image || '/assets/prod_italian_statuario_grand.png'],
     featured: Boolean(row.featured ?? features.featured),
     bestSeller: Boolean(row.best_seller ?? features.bestSeller),
-    vendorBasePrice: price,
     commissionPercent: comm,
     commissionAmount: Math.round((price * comm) / 100),
-    approvalStatus: row.approval_status || 'Approved',
-    published: row.published !== undefined ? Boolean(row.published) : (features.published !== undefined ? Boolean(features.published) : true),
+    approvalStatus: (row.approval_status || features.approvalStatus || (isPub ? 'Published' : 'Pending')) as any,
+    published: isPub,
+    adminFeedback: row.admin_feedback || features.adminFeedback || undefined,
+    submittedAt: row.submitted_at || features.submittedAt || (row.created_at ? new Date(row.created_at).toISOString() : undefined),
+    reviewedAt: row.reviewed_at || features.reviewedAt || undefined,
+    publishedAt: row.published_at || features.publishedAt || undefined,
+    updatedAt: row.updated_at || features.updatedAt || undefined,
   };
 }
 
@@ -707,7 +718,7 @@ export async function getProducts(): Promise<Product[]> {
   if (isPostgresConfigured()) {
     try {
       const res = await query('SELECT * FROM products ORDER BY created_at DESC');
-      if (res.rows && res.rows.length > 0) {
+      if (res && Array.isArray(res.rows) && res.rows.length > 0) {
         return res.rows.map(mapProductRow);
       }
     } catch (err) {
@@ -721,6 +732,18 @@ export async function saveProduct(product: Product): Promise<Product> {
   const id = product.id || `prod-${Date.now()}`;
   product.id = id;
 
+  const vPrice = product.vendorPrice !== undefined
+    ? Number(product.vendorPrice)
+    : (product.vendorBasePrice !== undefined ? Number(product.vendorBasePrice) : Number(product.pricePerSqFt));
+  const adminPrice = product.adminFinalPrice !== undefined
+    ? Number(product.adminFinalPrice)
+    : Number(product.pricePerSqFt);
+
+  product.vendorPrice = vPrice;
+  product.vendorBasePrice = vPrice;
+  product.adminFinalPrice = adminPrice;
+  product.pricePerSqFt = adminPrice; // Customer-facing price
+
   const featuresData = {
     vendorName: product.vendorName,
     vendorLocation: product.vendorLocation,
@@ -730,7 +753,15 @@ export async function saveProduct(product: Product): Promise<Product> {
     usage: product.usage,
     featured: Boolean(product.featured),
     bestSeller: Boolean(product.bestSeller),
-    published: product.published !== false,
+    published: Boolean(product.published),
+    vendorPrice: vPrice,
+    adminFinalPrice: adminPrice,
+    approvalStatus: product.approvalStatus || 'Pending',
+    adminFeedback: product.adminFeedback || null,
+    submittedAt: product.submittedAt || new Date().toISOString(),
+    reviewedAt: product.reviewedAt || null,
+    publishedAt: product.publishedAt || null,
+    updatedAt: new Date().toISOString(),
   };
 
   if (isPostgresConfigured()) {
@@ -763,7 +794,7 @@ export async function saveProduct(product: Product): Promise<Product> {
           product.vendorId || null,
           product.name,
           product.category,
-          product.pricePerSqFt,
+          adminPrice,
           product.rating || 4.8,
           product.reviewCount || 120,
           product.availableStockSqFt || 5000,
@@ -773,37 +804,110 @@ export async function saveProduct(product: Product): Promise<Product> {
           product.image || '/assets/prod_italian_statuario_grand.png',
           JSON.stringify(product.galleryImages || []),
           product.stockStatus || 'In Stock',
-          product.approvalStatus || 'Approved',
+          product.approvalStatus || 'Pending',
           product.commissionPercent || 8,
         ]
       );
-      return product;
     } catch (err) {
       console.warn('PostgreSQL saveProduct error, using fallback:', (err as any).message);
     }
   }
 
+  // Always sync to fallback database so both engines reflect the change immediately
   const db = loadFallbackDatabase();
   const index = db.products.findIndex((p) => p.id === product.id);
   if (index >= 0) {
-    db.products[index] = product;
+    db.products[index] = { ...product, ...featuresData };
   } else {
-    db.products.unshift(product);
+    db.products.unshift({ ...product, ...featuresData });
   }
   saveFallbackDatabase(db);
   return product;
 }
 
+export async function savePriceHistory(record: ProductPriceHistory): Promise<ProductPriceHistory> {
+  const id = record.id || `ph-${Date.now()}`;
+  record.id = id;
+
+  if (isPostgresConfigured()) {
+    try {
+      await query(
+        `INSERT INTO product_price_history (
+          id, product_id, prev_vendor_price, new_vendor_price,
+          prev_admin_final_price, new_admin_final_price,
+          changed_by, changed_by_name, change_reason, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          id,
+          record.productId,
+          record.prevVendorPrice || null,
+          record.newVendorPrice || null,
+          record.prevAdminFinalPrice || null,
+          record.newAdminFinalPrice || null,
+          record.changedBy,
+          record.changedByName || null,
+          record.changeReason || null,
+          record.createdAt || new Date().toISOString(),
+        ]
+      );
+      return record;
+    } catch (err) {
+      console.warn('PostgreSQL savePriceHistory warning, fallback cache used:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  if (!(db as any).priceHistory) {
+    (db as any).priceHistory = [];
+  }
+  (db as any).priceHistory.unshift(record);
+  saveFallbackDatabase(db);
+  return record;
+}
+
+export async function getPriceHistory(productId?: string): Promise<ProductPriceHistory[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const sql = productId
+        ? 'SELECT * FROM product_price_history WHERE product_id = $1 ORDER BY created_at DESC'
+        : 'SELECT * FROM product_price_history ORDER BY created_at DESC LIMIT 100';
+      const res = await query(sql, productId ? [productId] : undefined);
+      if (res && Array.isArray(res.rows) && res.rows.length > 0) {
+        return res.rows.map((r: any) => ({
+          id: r.id,
+          productId: r.product_id,
+          prevVendorPrice: r.prev_vendor_price ? Number(r.prev_vendor_price) : undefined,
+          newVendorPrice: r.new_vendor_price ? Number(r.new_vendor_price) : undefined,
+          prevAdminFinalPrice: r.prev_admin_final_price ? Number(r.prev_admin_final_price) : undefined,
+          newAdminFinalPrice: r.new_admin_final_price ? Number(r.new_admin_final_price) : undefined,
+          changedBy: r.changed_by,
+          changedByName: r.changed_by_name,
+          changeReason: r.change_reason,
+          createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+        }));
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getPriceHistory fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const all: ProductPriceHistory[] = (db as any).priceHistory || [];
+  return productId ? all.filter((h) => h.productId === productId) : all;
+}
+
 export async function deleteProduct(productId: string): Promise<boolean> {
+  let deletedFromPg = false;
   if (isPostgresConfigured()) {
     try {
       const res = await query('DELETE FROM products WHERE id = $1', [productId]);
-      return (res.rowCount ?? 0) > 0;
+      deletedFromPg = (res.rowCount ?? 0) > 0;
     } catch (err) {
       console.warn('PostgreSQL deleteProduct error, using fallback:', (err as any).message);
     }
   }
 
+  // Always delete from fallback database so changes are visible everywhere
   const db = loadFallbackDatabase();
   const initLen = db.products.length;
   db.products = db.products.filter((p) => p.id !== productId);
@@ -811,7 +915,7 @@ export async function deleteProduct(productId: string): Promise<boolean> {
     saveFallbackDatabase(db);
     return true;
   }
-  return false;
+  return deletedFromPg;
 }
 
 // ==========================================

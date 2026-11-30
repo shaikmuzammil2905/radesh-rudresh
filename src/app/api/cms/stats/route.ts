@@ -40,7 +40,16 @@ export async function GET() {
 
     const pendingVendors = vendors.filter((v) => v.status === 'Pending' || v.kycStatus === 'Pending');
     const pendingWorkers = partners.filter((p) => p.status === 'Pending' || !p.verified);
-    const pendingProducts = products.filter((p) => p.approvalStatus === 'Pending');
+    const pendingProducts = products.filter((p) => p.approvalStatus === 'Pending' || p.approvalStatus === 'Under Review');
+
+    const productMetrics = {
+      totalVendorRequests: products.filter((p) => Boolean(p.vendorId)).length,
+      pendingProductRequests: products.filter((p) => p.approvalStatus === 'Pending' || p.approvalStatus === 'Under Review').length,
+      approvedProductRequests: products.filter((p) => p.approvalStatus === 'Approved').length,
+      publishedProductsCount: products.filter((p) => p.published === true || p.approvalStatus === 'Published').length,
+      rejectedProductRequests: products.filter((p) => p.approvalStatus === 'Rejected').length,
+      changesRequestedCount: products.filter((p) => p.approvalStatus === 'Changes Requested').length,
+    };
 
     const totalRevenue = orders.reduce((acc, o) => acc + (o.totalAmount || 0), 0) +
       bookings.reduce((acc, b) => acc + (b.totalAmount || 0), 0);
@@ -72,6 +81,7 @@ export async function GET() {
         grossRevenue: totalRevenue,
         platformCommission,
         ...orderMetrics,
+        ...productMetrics,
       },
       pendingApprovals: {
         vendors: pendingVendors,

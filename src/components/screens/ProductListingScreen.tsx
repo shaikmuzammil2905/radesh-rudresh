@@ -29,21 +29,14 @@ export const ProductListingScreen: React.FC = () => {
     toggleWishlist,
     isWishlisted,
     globalSearchQuery,
-    setGlobalSearchQuery
+    setGlobalSearchQuery,
+    products,
+    refreshProducts
   } = useApp();
 
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-
   React.useEffect(() => {
-    fetch('/api/cms/products?storefront=true', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.products && data.products.length > 0) {
-          setProducts(data.products);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    refreshProducts();
+  }, [refreshProducts]);
 
   const [sortOption, setSortOption] = useState<'popular' | 'price-low' | 'price-high' | 'rating'>('popular');
   const [stockFilter, setStockFilter] = useState<StockStatus | 'All'>('All');

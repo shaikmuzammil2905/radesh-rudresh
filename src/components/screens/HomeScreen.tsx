@@ -41,7 +41,9 @@ export const HomeScreen: React.FC = () => {
     toggleWishlist,
     isWishlisted,
     globalSearchQuery,
-    setGlobalSearchQuery
+    setGlobalSearchQuery,
+    products,
+    refreshProducts
   } = useApp();
 
   const [isLocationOpen, setIsLocationOpen] = useState(false);
@@ -55,8 +57,23 @@ export const HomeScreen: React.FC = () => {
   const [bestSellers, setBestSellers] = useState<Product[]>(INITIAL_PRODUCTS.slice(0, 4));
   const [topWorkers, setTopWorkers] = useState<Worker[]>(INITIAL_WORKERS.slice(0, 3));
 
+  // Sync bestSellers whenever global products list updates from DB
+  useEffect(() => {
+    if (products && products.length > 0) {
+      const active = products.filter(
+        (p: Product) => p.published !== false && (p.approvalStatus === undefined || p.approvalStatus === 'Approved')
+      );
+      if (active.length > 0) {
+        const featured = active.filter((p: Product) => p.bestSeller || p.featured);
+        setBestSellers(featured.length > 0 ? featured.slice(0, 6) : active.slice(0, 6));
+      }
+    }
+  }, [products]);
+
   // Dynamic CMS Synchronization with Backend
   useEffect(() => {
+    refreshProducts();
+
     // Fetch with cache: no-store to immediately receive changes made in Admin Panel
     fetch('/api/cms/pages', { cache: 'no-store' })
       .then((r) => r.json())
@@ -64,19 +81,6 @@ export const HomeScreen: React.FC = () => {
         if (data.success) {
           if (data.slides && data.slides.length > 0) setHeroSlides(data.slides);
           if (data.categories && data.categories.length > 0) setCategories(data.categories);
-        }
-      })
-      .catch(() => {});
-
-    fetch('/api/cms/products?storefront=true', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.products && data.products.length > 0) {
-          const activeProducts = data.products.filter(
-            (p: Product) => p.published !== false && (p.approvalStatus === undefined || p.approvalStatus === 'Approved')
-          );
-          const featured = activeProducts.filter((p: Product) => p.bestSeller || p.featured);
-          setBestSellers(featured.length > 0 ? featured.slice(0, 4) : activeProducts.slice(0, 4));
         }
       })
       .catch(() => {});
@@ -89,7 +93,7 @@ export const HomeScreen: React.FC = () => {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [refreshProducts]);
 
   // Auto-rotate hero slider
   useEffect(() => {

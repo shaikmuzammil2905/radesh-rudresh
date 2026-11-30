@@ -54,19 +54,13 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-50 flex lg:hidden">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-300"
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity duration-300"
             onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close Admin Menu Overlay"
           />
 
           {/* Drawer Panel */}
-          <div className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl flex flex-col animate-in slide-in-from-left duration-200">
-            <button
-              onClick={() => setMobileSidebarOpen(false)}
-              className="absolute top-4 right-3 text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 z-50"
-              aria-label="Close Admin Menu"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div className="relative z-10 w-[82vw] max-w-[320px] h-[100dvh] max-h-[100dvh] shadow-2xl flex flex-col animate-in slide-in-from-left duration-200 bg-[#0B0F19] overflow-hidden">
             <AdminSidebar onCloseMobile={() => setMobileSidebarOpen(false)} />
           </div>
         </div>
@@ -81,7 +75,11 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* ADMIN MOBILE STICKY FOOTER NAVIGATION BAR */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 py-1.5 px-2 flex lg:hidden items-center justify-around shadow-2xl">
+      <nav
+        className={`fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 py-1.5 px-2 items-center justify-around shadow-2xl lg:hidden ${
+          mobileSidebarOpen ? 'hidden' : 'flex'
+        }`}
+      >
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
           const isActive =

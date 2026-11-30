@@ -26,7 +26,8 @@ import {
   Truck,
   ChevronDown,
   ChevronRight,
-  CircleDot
+  CircleDot,
+  X,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -65,6 +66,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
     { label: 'Workers', href: '/admin/workers', icon: Users },
     { label: 'Customers', href: '/admin/customers', icon: UserCheck },
     { label: 'Products', href: '/admin/products', icon: PackageCheck },
+    { label: 'Vendor Requests', href: '/admin/vendor-requests', icon: PackageCheck },
     { label: 'Sales', href: '/admin/sales', icon: TrendingUp },
     {
       label: 'Approvals',
@@ -106,35 +108,45 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
   };
 
   return (
-    <aside className="w-64 bg-[#0B0F19] text-slate-300 flex flex-col justify-between shrink-0 h-screen sticky top-0 border-r border-slate-800/80 z-30 select-none shadow-2xl">
+    <aside className="w-full lg:w-64 bg-[#0B0F19] text-slate-300 flex flex-col justify-between shrink-0 h-full lg:h-screen max-h-[100dvh] sticky top-0 border-r border-slate-800/80 z-30 select-none shadow-2xl overflow-hidden">
       {/* Brand Header */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-800/80 flex items-center justify-between bg-[#080B12]">
+      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div className="p-3.5 sm:p-4 border-b border-slate-800/80 flex items-center justify-between bg-[#080B12] shrink-0">
           <Link
             href="/admin/dashboard"
             onClick={() => onCloseMobile?.()}
-            className="flex items-center gap-3 cursor-pointer group"
+            className="flex items-center gap-2.5 cursor-pointer group min-w-0"
           >
-            <div className="w-9 h-9 rounded-xl bg-white border border-slate-700/80 flex items-center justify-center p-1 shadow-sm group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-xl bg-white border border-slate-700/80 flex items-center justify-center p-1 shadow-sm shrink-0 group-hover:scale-105 transition-transform">
               <img
                 src="/assets/brand_monogram_transparent.png"
                 alt="Radhesh & Rudresh"
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
-              <div className="font-black text-xs tracking-wider text-white uppercase flex items-center gap-1.5">
+            <div className="min-w-0">
+              <div className="font-black text-[11px] sm:text-xs tracking-wider text-white uppercase truncate flex items-center gap-1.5">
                 <span>RADHESH & RUDRESH</span>
               </div>
-              <div className="text-[9.5px] font-bold tracking-widest text-brand-400 uppercase">
+              <div className="text-[9px] font-bold tracking-widest text-brand-400 uppercase truncate">
                 SUPER ADMIN PANEL
               </div>
             </div>
           </Link>
+
+          {onCloseMobile && (
+            <button
+              onClick={onCloseMobile}
+              className="lg:hidden p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800/90 hover:bg-slate-700 transition cursor-pointer shrink-0 ml-1 active:scale-95"
+              aria-label="Close Admin Navigation Menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {/* Navigation Menu */}
-        <nav className="p-3 space-y-1 overflow-y-auto flex-1 custom-scrollbar">
+        {/* Navigation Menu (Smooth Mobile Scrollable) */}
+        <nav className="p-3 space-y-1 overflow-y-auto flex-1 custom-scrollbar overscroll-contain">
           <div className="px-3 pt-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
             Main Navigation
           </div>
@@ -248,18 +260,18 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
         </nav>
       </div>
 
-      {/* Skyline & Footer */}
-      <div className="p-3 border-t border-slate-800/80 bg-[#080B12]">
+      {/* Skyline & Footer - Fixed Docked at bottom with safe-area spacing */}
+      <div className="p-3 border-t border-slate-800/80 bg-[#080B12] shrink-0 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
         {/* City Skyline Graphic */}
-        <div className="mb-3 px-2 py-2 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-[11px]">
+        <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-[11px]">
           <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-brand-400" />
-            <span className="text-slate-300 font-medium">Jaipur HQ & Hubs</span>
+            <Building2 className="w-4 h-4 text-brand-400 shrink-0" />
+            <span className="text-slate-300 font-medium truncate">Jaipur HQ & Hubs</span>
           </div>
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="System Live" />
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" title="System Live" />
         </div>
 
-        <div className="flex items-center justify-between gap-1 pt-1">
+        <div className="flex items-center justify-between gap-1.5 pt-0.5">
           <Link
             href="/"
             target="_blank"
@@ -271,7 +283,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
           </Link>
           <button
             onClick={handleLogout}
-            className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-xl transition cursor-pointer"
+            className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 rounded-xl transition cursor-pointer shrink-0"
             title="Logout"
           >
             <LogOut className="w-4 h-4" />

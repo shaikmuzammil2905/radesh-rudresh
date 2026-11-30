@@ -13,7 +13,8 @@ import {
   MapPin,
   Building,
   Minus,
-  Plus
+  Plus,
+  Clock,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Header } from '../common/Header';
@@ -31,15 +32,21 @@ export const ProductDetailScreen: React.FC = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [areaSqFt, setAreaSqFt] = useState(100);
 
-  if (!selectedProduct) {
+  if (!selectedProduct || selectedProduct.published === false || (selectedProduct.approvalStatus !== 'Published' && selectedProduct.approvalStatus !== 'Approved')) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-gray-500">Product not found.</p>
+      <div className="p-12 text-center max-w-md mx-auto my-12 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-3">
+        <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto">
+          <Clock className="w-6 h-6" />
+        </div>
+        <h3 className="text-base font-black text-gray-900">Product Unavailable</h3>
+        <p className="text-xs text-gray-500">
+          This product is currently pending admin review or is not published to the public marketplace.
+        </p>
         <button
-          onClick={goBack}
-          className="mt-4 px-4 py-2 bg-brand-500 text-white rounded-xl text-xs font-bold"
+          onClick={() => navigateTo('products')}
+          className="mt-2 px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
         >
-          Return to Products
+          Explore Live Products
         </button>
       </div>
     );

@@ -39,22 +39,48 @@ CREATE TABLE IF NOT EXISTS products (
     name VARCHAR(255) NOT NULL,
     category VARCHAR(100) NOT NULL,
     price_per_sqft NUMERIC(10,2) NOT NULL,
+    admin_final_price NUMERIC(10,2),
+    vendor_price NUMERIC(10,2),
     rating NUMERIC(3,2) DEFAULT 4.8,
     review_count INTEGER DEFAULT 120,
     stock_sqft INTEGER DEFAULT 5000,
     min_order_sqft INTEGER DEFAULT 50,
     description TEXT,
-    features JSONB DEFAULT '[]'::jsonb,
+    features JSONB DEFAULT '{}'::jsonb,
     image VARCHAR(512),
     gallery JSONB DEFAULT '[]'::jsonb,
     status VARCHAR(32) DEFAULT 'In Stock',
-    approval_status VARCHAR(32) DEFAULT 'Approved',
+    approval_status VARCHAR(32) DEFAULT 'Pending',
+    published BOOLEAN DEFAULT false,
+    admin_feedback TEXT,
     commission_percent NUMERIC(5,2) DEFAULT 8.0,
+    submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
+    published_at TIMESTAMP WITH TIME ZONE,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 CREATE INDEX IF NOT EXISTS idx_products_vendor ON products(vendor_id);
+CREATE INDEX IF NOT EXISTS idx_products_approval ON products(approval_status);
+CREATE INDEX IF NOT EXISTS idx_products_published ON products(published);
+
+-- 2B. PRODUCT PRICE AUDIT & HISTORY (Tracks all Vendor/Admin Price Changes)
+CREATE TABLE IF NOT EXISTS product_price_history (
+    id VARCHAR(64) PRIMARY KEY,
+    product_id VARCHAR(64) REFERENCES products(id) ON DELETE CASCADE,
+    prev_vendor_price NUMERIC(10,2),
+    new_vendor_price NUMERIC(10,2),
+    prev_admin_final_price NUMERIC(10,2),
+    new_admin_final_price NUMERIC(10,2),
+    changed_by VARCHAR(32) NOT NULL, -- 'Admin' | 'Vendor'
+    changed_by_name VARCHAR(128),
+    change_reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_price_history_product ON product_price_history(product_id);
 
 -- 3. WORKERS & ARTISANS (Customer Roster)
 CREATE TABLE IF NOT EXISTS workers (

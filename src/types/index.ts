@@ -10,11 +10,35 @@ export type ProductCategory =
 
 export type StockStatus = 'In Stock' | 'Limited Stock' | 'Out of Stock' | 'Available on Request';
 
+export type ProductApprovalStatus =
+  | 'Pending'
+  | 'Under Review'
+  | 'Approved'
+  | 'Published'
+  | 'Rejected'
+  | 'Changes Requested';
+
+export interface ProductPriceHistory {
+  id: string;
+  productId: string;
+  prevVendorPrice?: number;
+  newVendorPrice?: number;
+  prevAdminFinalPrice?: number;
+  newAdminFinalPrice?: number;
+  changedBy: 'Admin' | 'Vendor';
+  changedByName?: string;
+  changeReason?: string;
+  createdAt: string;
+}
+
 export interface Product {
   id: string;
   name: string;
   category: ProductCategory;
-  pricePerSqFt: number;
+  pricePerSqFt: number; // Final selling price displayed to public customers
+  adminFinalPrice?: number; // Explicit admin-set customer price
+  vendorPrice?: number; // Original price quoted by vendor (hidden from public shoppers)
+  vendorBasePrice?: number; // Backward compatibility alias
   rating: number;
   reviewCount: number;
   stockStatus: StockStatus;
@@ -30,12 +54,17 @@ export interface Product {
   galleryImages: string[];
   featured?: boolean;
   bestSeller?: boolean;
-  vendorBasePrice?: number;
   commissionPercent?: number;
   commissionAmount?: number;
   vendorId?: string;
-  approvalStatus?: 'Approved' | 'Pending' | 'Rejected';
+  approvalStatus?: ProductApprovalStatus;
   published?: boolean;
+  adminFeedback?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+  priceHistory?: ProductPriceHistory[];
 }
 
 export type WorkerCategory = 

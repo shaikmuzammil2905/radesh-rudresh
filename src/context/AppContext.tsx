@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   ActiveScreen,
   Product,
@@ -53,6 +53,11 @@ interface AppContextType {
   availableNowFilter: boolean;
   setAvailableNowFilter: (val: boolean) => void;
   
+  // Products Live Catalog
+  products: Product[];
+  setProducts: (p: Product[]) => void;
+  refreshProducts: () => Promise<Product[]>;
+
   // Cart
   cart: CartItem[];
   addToCart: (product: Product, areaSqFt?: number) => void;
@@ -116,6 +121,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('Hyderabad, Telangana');
   const [availableNowFilter, setAvailableNowFilter] = useState(false);
+
+  // Live Products Catalog (synchronized with central database & Admin CMS)
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+
+  const refreshProducts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/cms/products?storefront=true', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.products)) {
+          setProducts(data.products);
+          return data.products;
+        }
+      }
+    } catch {}
+    return [];
+  }, []);
+
+  useEffect(() => {
+    refreshProducts();
+    const interval = setInterval(refreshProducts, 4000);
+    return () => clearInterval(interval);
+  }, [refreshProducts]);
   
   // Cart
   const [cart, setCart] = useState<CartItem[]>([
@@ -366,6 +394,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSelectedLocation,
         availableNowFilter,
         setAvailableNowFilter,
+        products,
+        setProducts,
+        refreshProducts,
         cart,
         addToCart,
         updateCartArea,
