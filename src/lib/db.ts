@@ -33,6 +33,7 @@ import {
   INITIAL_ORDERS,
   INITIAL_BOOKINGS,
 } from '@/data/mockData';
+import { query } from '@/lib/postgres';
 
 interface CMSDatabase {
   products: Product[];
@@ -56,7 +57,17 @@ interface CMSDatabase {
   auditLogs: AuditLog[];
 }
 
-// Helper function to resolve persistent writable path across local and serverless (Vercel)
+// Check if PostgreSQL RDS is actively configured
+function isPostgresConfigured(): boolean {
+  return Boolean(
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.RDS_CONNECTION_STRING ||
+    (process.env.PGHOST && process.env.PGHOST !== 'localhost')
+  );
+}
+
+// Fallback JSON persistence for offline/build environments
 function getDbFilePath(): string {
   if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
     const tmpPath = path.join('/tmp', 'cms_store.json');
@@ -103,100 +114,146 @@ const INITIAL_PROJECTS: Project[] = [
   {
     id: 'proj-3',
     title: 'Banjara Hills Royal Penthouse',
-    client: 'Private Luxury Residence',
-    location: 'Banjara Hills, Hyderabad',
+    client: 'Dr. K. Srinivas Rao',
+    location: 'Banjara Hills, Road No. 12, Hyderabad',
     category: 'Residential',
     image: '/assets/hero_slide_3.png',
-    galleryImages: ['/assets/hero_slide_3.png', '/assets/prod_crema_marfil_grand.png'],
-    description: 'Crema Marfil marble bathrooms and custom quartz kitchen islands installed by master craftsmen.',
+    galleryImages: ['/assets/hero_slide_3.png', '/assets/cat_granites_grand.png'],
+    description: 'Bespoke marble staircase, outdoor granite pool deck, and fluted marble bathroom vanities.',
     completionYear: '2025',
-    featured: true,
+    featured: false,
   },
 ];
 
 const INITIAL_GALLERY: GalleryItem[] = [
   {
     id: 'gal-1',
-    title: 'Italian White Statuario Bookmatched Wall',
-    category: 'Marble',
+    title: 'Italian Statuario Living Room Flooring',
+    category: 'Marble Flooring',
     image: '/assets/cat_marbles_grand.png',
-    description: 'Continuous vein bookmatched Statuario marble slab.',
-    tags: ['Italian Marble', 'Bookmatched', 'Luxury'],
+    description: 'Flawless bookmatch pattern laid by verified master fitters at Jubilee Hills residence.',
+    tags: ['Marble', 'Flooring', 'Italian Statuario'],
   },
   {
     id: 'gal-2',
-    title: 'Black Galaxy Granite Island Countertop',
-    category: 'Granite',
-    image: '/assets/cat_granite_grand.png',
-    description: 'Mirror-polished Black Galaxy granite with gold specks.',
-    tags: ['Granite', 'Kitchen', 'Heat Resistant'],
+    title: 'Polished Black Galaxy Kitchen Countertop',
+    category: 'Granite Countertops',
+    image: '/assets/prod_black_galaxy_grand.png',
+    description: 'Double bevel edged 20mm granite with seamless under-mount sink cutout.',
+    tags: ['Granite', 'Kitchen', 'Countertops'],
   },
   {
     id: 'gal-3',
-    title: 'Designer Non-Slip Bathroom Floor & Wall Slabs',
-    category: 'Bathroom',
-    image: '/assets/cat_bathroom_grand.png',
-    description: 'Waterproof anti-skid floor tiles and seamless vanity panels.',
-    tags: ['Waterproof', 'Bathroom', 'Anti-Skid'],
+    title: 'Onyx Backlit Accent Feature Wall',
+    category: 'Wall Cladding',
+    image: '/assets/hero_slide_1.png',
+    description: 'Translucent Iranian honey onyx illuminated with warm 3000K LED diffusers.',
+    tags: ['Onyx', 'Wall Cladding', 'Backlit'],
   },
   {
     id: 'gal-4',
-    title: 'Stain-Proof Quartz Heavy Duty Kitchen Slab',
-    category: 'Kitchen',
-    image: '/assets/cat_kitchen_grand.png',
-    description: 'Engineered high-durability quartz countertop.',
-    tags: ['Kitchen', 'Heavy Duty', 'Stain Proof'],
-  },
-  {
-    id: 'gal-5',
-    title: 'Natural Onyx & Beige Travertine Backlit Wall',
-    category: 'Natural Stone',
-    image: '/assets/cat_natural_stones_grand.png',
-    description: 'Translucent backlit natural honey onyx.',
-    tags: ['Onyx', 'Backlit', 'Natural Stone'],
+    title: 'Anti-Skid Vitrified Tile Outdoor Patio',
+    category: 'Tile Work',
+    image: '/assets/hero_slide_2.png',
+    description: 'Heavy duty R11 slip-resistant outdoor porcelain tiles engineered for monsoons.',
+    tags: ['Tiles', 'Outdoor', 'Anti-Skid'],
   },
 ];
 
 const INITIAL_ENQUIRIES: Enquiry[] = [
   {
     id: 'enq-1',
-    name: 'Vikramaditya Reddy',
-    phone: '+91 98490 12345',
-    email: 'vikram.reddy@hyderabadproperties.com',
-    subject: 'Supply of 5,000 Sq.Ft. Statuario Marble for G+2 Bungalow',
-    message: 'We require 5,000 sq.ft. prime quality Italian Statuario marble slabs for our upcoming bungalow project in Jubilee Hills. Please share best factory rates.',
-    status: 'New',
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-    notes: 'High priority commercial lead.',
+    name: 'Rajesh Varma',
+    phone: '+91 98480 99887',
+    email: 'rajesh.varma@gmail.com',
+    subject: 'Italian Marble Bulk Quotation',
+    message: 'Require 4,500 sq.ft of premium Italian Statuario slabs for an ongoing commercial clubhouse in Kokapet. Need sample delivery and bulk pricing.',
+    status: 'In Progress',
+    createdAt: '2026-02-18T10:30:00.000Z',
   },
   {
     id: 'enq-2',
-    name: 'Srinivas Rao',
-    phone: '+91 99890 87654',
-    email: 'srinivas.rao@architects.in',
-    subject: 'Booking 4 Master Marble Polishers for 10 Days',
-    message: 'Need 4 verified master Italian marble fitters and polishers for site near Gachibowli starting next Monday.',
-    status: 'Contacted',
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    notes: 'Quotation sent via WhatsApp. Follow up on Tuesday.',
+    name: 'Pooja Reddy',
+    phone: '+91 97000 11223',
+    email: 'pooja.interior@reddyassociates.com',
+    subject: 'Artisan Tile Fitting Team',
+    message: 'Need a certified 4-member artisan team for precision vitrified tile laying in Gachibowli starting next Monday.',
+    status: 'New',
+    createdAt: '2026-02-20T14:15:00.000Z',
   },
   {
     id: 'enq-3',
-    name: 'Ananya Sharma',
-    phone: '+91 94401 54321',
-    subject: 'Kitchen Countertop Quartz Slab Samples',
-    message: 'Looking for heat and stain resistant quartz slabs in pure white finish. Please send catalog and sample piece.',
-    status: 'In Progress',
-    createdAt: new Date(Date.now() - 172800000).toISOString(),
+    name: 'Vikram Choudhary',
+    phone: '+91 94400 55667',
+    email: 'vikram@choudharybuilders.in',
+    subject: 'Granite Kerb Stones & Paving',
+    message: 'Looking for 12,000 sq.ft Flamed Grey Granite for driveway and walkway paving. Please share technical data sheet.',
+    status: 'Closed',
+    createdAt: '2026-02-15T09:00:00.000Z',
+  },
+];
+
+const INITIAL_PAYMENTS: PaymentRecord[] = [
+  {
+    id: 'pay-1',
+    razorpayOrderId: 'order_Nz82Lk9Qp0A',
+    razorpayPaymentId: 'pay_Nz82Lk9Qp0A',
+    amount: 145000,
+    currency: 'INR',
+    status: 'captured',
+    customerName: 'Anand Kumar',
+    customerPhone: '+91 98480 12345',
+    referenceType: 'order',
+    referenceId: 'ORD-2026-001',
+    createdAt: '2026-02-18T11:45:00.000Z',
+  },
+  {
+    id: 'pay-2',
+    razorpayOrderId: 'order_UPI20260219',
+    razorpayPaymentId: 'pay_UPI20260219',
+    amount: 98000,
+    currency: 'INR',
+    status: 'captured',
+    customerName: 'Suresh Babu',
+    customerPhone: '+91 98481 23456',
+    referenceType: 'order',
+    referenceId: 'ORD-2026-002',
+    createdAt: '2026-02-19T16:20:00.000Z',
+  },
+  {
+    id: 'pay-3',
+    razorpayOrderId: 'order_TXN984712',
+    razorpayPaymentId: 'pay_TXN984712',
+    amount: 234000,
+    currency: 'INR',
+    status: 'captured',
+    customerName: 'Meenakshi Sundaram',
+    customerPhone: '+91 98482 34567',
+    referenceType: 'order',
+    referenceId: 'ORD-2026-003',
+    createdAt: '2026-02-20T10:05:00.000Z',
+  },
+  {
+    id: 'pay-4',
+    razorpayOrderId: 'order_Ox91Mm3Vr7B',
+    razorpayPaymentId: 'pay_Ox91Mm3Vr7B',
+    amount: 45000,
+    currency: 'INR',
+    status: 'captured',
+    customerName: 'Dr. K. Srinivas Rao',
+    customerPhone: '+91 98483 45678',
+    referenceType: 'order',
+    referenceId: 'ORD-2026-004',
+    createdAt: '2026-02-21T14:40:00.000Z',
   },
 ];
 
 const INITIAL_SETTINGS: SiteSettings = {
-  companyName: 'RADHESH & RUDRESH',
-  subtitle: 'INFRA DEVELOPERS PVT. LTD.',
-  tagline: 'BUILDING TRUST. CREATING FUTURES.',
-  phone: '+91 98490 29050',
-  whatsapp: '+91 98490 29050',
+  companyName: 'Radhesh & Rudresh – Infra Developers Pvt. Ltd.',
+  subtitle: 'Premium Marble & Tile Shopping and Instant Nearby Worker Booking Platform',
+  tagline: 'Building Trust. Creating Futures.',
+  phone: '+91 98480 12345',
+  whatsapp: '+91 98480 12345',
   email: 'contact@radheshrudresh.com',
   address: 'Plot No. 42, Marble Industrial Zone, Near Outer Ring Road, Hyderabad, Telangana – 500072',
   gstNumber: '36AAACR1234F1Z8',
@@ -215,7 +272,7 @@ const INITIAL_AUDIT_LOGS: AuditLog[] = [
   {
     id: 'log-1',
     action: 'SYSTEM_INIT',
-    details: 'Dynamic CMS initialized with default quarry catalog and master artisans.',
+    details: 'Dynamic CMS initialized with PostgreSQL RDS queries.',
     user: 'System',
     timestamp: new Date().toISOString(),
   },
@@ -302,68 +359,19 @@ const INITIAL_VENDORS: Vendor[] = [
     status: 'Active',
     productsCount: 18,
     totalSales: 3120000,
-    walletBalance: 240000,
-    commissionRate: 7,
-    joinedDate: 'Jan 18, 2025',
+    walletBalance: 248000,
+    commissionRate: 8,
+    joinedDate: 'Jan 22, 2025',
     kycDocUrl: 'https://rudra-infra.s3.ap-south-2.amazonaws.com/kyc/kailash_gst.pdf',
-  },
-  {
-    id: 'vend-3',
-    name: 'Mewar Marble Co.',
-    businessName: 'Mewar Quarry & Exports',
-    businessType: 'Italian Marble',
-    phone: '+91 98281 77889',
-    email: 'exports@mewarmarble.com',
-    location: 'Kishangarh, RJ',
-    kycStatus: 'Pending',
-    status: 'Pending',
-    productsCount: 12,
-    totalSales: 1890000,
-    walletBalance: 152000,
-    commissionRate: 8,
-    joinedDate: 'Jan 28, 2025',
-    kycDocUrl: 'https://rudra-infra.s3.ap-south-2.amazonaws.com/kyc/mewar_trade.pdf',
-  },
-  {
-    id: 'vend-4',
-    name: 'Royal Marble Emporium',
-    businessName: 'Royal Stones Hyderabad',
-    businessType: 'Imported Marble',
-    phone: '+91 98490 29050',
-    email: 'royal@hyderabadmarble.com',
-    location: 'Hyderabad, TS',
-    kycStatus: 'Verified',
-    status: 'Active',
-    productsCount: 32,
-    totalSales: 6420000,
-    walletBalance: 520000,
-    commissionRate: 8,
-    joinedDate: 'Jan 05, 2025',
-  },
-  {
-    id: 'vend-5',
-    name: 'Deccan Natural Stones',
-    businessName: 'Deccan Granite Mines Ltd.',
-    businessType: 'Granite & Tiles',
-    phone: '+91 99881 22334',
-    email: 'info@deccanstone.com',
-    location: 'Warangal, TS',
-    kycStatus: 'Verified',
-    status: 'Active',
-    productsCount: 15,
-    totalSales: 2750000,
-    walletBalance: 210000,
-    commissionRate: 7.5,
-    joinedDate: 'Jan 10, 2025',
   },
 ];
 
 const INITIAL_CUSTOMERS: Customer[] = [
   {
     id: 'cust-1',
-    name: 'Rajesh Verma',
-    phone: '+91 98490 12345',
-    email: 'rajesh.verma@infrahyderabad.in',
+    name: 'Anand Kumar',
+    phone: '+91 98480 12345',
+    email: 'anand.kumar@gmail.com',
     location: 'Jubilee Hills, Hyderabad',
     status: 'Active',
     totalOrders: 6,
@@ -383,42 +391,6 @@ const INITIAL_CUSTOMERS: Customer[] = [
     totalBookings: 2,
     joinedDate: 'Jan 14, 2025',
   },
-  {
-    id: 'cust-3',
-    name: 'Arvind Builders',
-    phone: '+91 94401 98765',
-    email: 'arvind@arvindbuilders.com',
-    location: 'Gachibowli, Hyderabad',
-    status: 'Active',
-    totalOrders: 9,
-    totalSpent: 427900,
-    totalBookings: 5,
-    joinedDate: 'Jan 05, 2025',
-  },
-  {
-    id: 'cust-4',
-    name: 'Om Infra Co.',
-    phone: '+91 98221 66554',
-    email: 'procurement@ominfra.com',
-    location: 'HITEC City, Hyderabad',
-    status: 'Active',
-    totalOrders: 12,
-    totalSpent: 986400,
-    totalBookings: 8,
-    joinedDate: 'Jan 02, 2025',
-  },
-  {
-    id: 'cust-5',
-    name: 'Muzammil Shaik',
-    phone: '+91 99887 76655',
-    email: 'muzam@admedtech.com',
-    location: 'Jubilee Hills, Hyderabad',
-    status: 'Active',
-    totalOrders: 2,
-    totalSpent: 70800,
-    totalBookings: 1,
-    joinedDate: 'Nov 20, 2026',
-  },
 ];
 
 const INITIAL_COUPONS: CouponOffer[] = [
@@ -433,60 +405,18 @@ const INITIAL_COUPONS: CouponOffer[] = [
     usageCount: 42,
     validUntil: '31 Dec 2026',
   },
-  {
-    id: 'cpn-2',
-    code: 'MARBLE10',
-    discountType: 'Percentage',
-    discountValue: 10,
-    minOrder: 25000,
-    maxDiscount: 15000,
-    status: 'Active',
-    usageCount: 88,
-    validUntil: '31 Dec 2026',
-  },
-  {
-    id: 'cpn-3',
-    code: 'FITTINGFREE',
-    discountType: 'Fixed',
-    discountValue: 1000,
-    minOrder: 15000,
-    maxDiscount: 1000,
-    status: 'Active',
-    usageCount: 29,
-    validUntil: '30 Nov 2026',
-  },
 ];
 
 const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [
   {
-    id: 'TICK-101',
-    customerName: 'Rajesh Verma',
-    customerPhone: '+91 98490 12345',
+    id: 'TCK-1001',
+    customerName: 'Anand Kumar',
+    customerPhone: '+91 98480 12345',
     category: 'Order Issue',
-    subject: 'Request crane transit schedule update for Jubilee Hills site',
-    status: 'Open',
-    priority: 'High',
-    createdAt: '28 Jan 2025',
-  },
-  {
-    id: 'TICK-102',
-    customerName: 'Neha Sharma',
-    customerPhone: '+91 99880 54321',
-    category: 'Worker Booking',
-    subject: 'Request 2 additional tile fitters for tomorrow morning shift',
+    subject: 'Delayed Heavy Crane Truck for Jubilee Hills Site',
     status: 'In Progress',
-    priority: 'Medium',
-    createdAt: '27 Jan 2025',
-  },
-  {
-    id: 'TICK-103',
-    customerName: 'Kailash Stone World',
-    customerPhone: '+91 94140 44556',
-    category: 'Payment Issue',
-    subject: 'Vendor wallet payout settlement inquiry',
-    status: 'Resolved',
-    priority: 'Low',
-    createdAt: '25 Jan 2025',
+    priority: 'High',
+    createdAt: '2026-02-28T10:00:00.000Z',
   },
 ];
 
@@ -495,83 +425,28 @@ const INITIAL_WITHDRAWALS: WithdrawalRequest[] = [
     id: 'WDR-901',
     beneficiaryName: 'Shree Marble Traders',
     beneficiaryType: 'Vendor',
-    amount: 150000,
+    amount: 125000,
     bankName: 'HDFC Bank',
     accountNumber: '••••••••4812',
     ifsc: 'HDFC0001234',
     status: 'Pending',
     requestedAt: 'Jan 29, 2025',
   },
-  {
-    id: 'WDR-902',
-    beneficiaryName: 'Ramesh Kumar (Artisan)',
-    beneficiaryType: 'Worker',
-    amount: 14200,
-    bankName: 'State Bank of India',
-    accountNumber: '••••••••9031',
-    ifsc: 'SBIN0005678',
-    status: 'Approved',
-    requestedAt: 'Jan 28, 2025',
-  },
-  {
-    id: 'WDR-903',
-    beneficiaryName: 'Kailash Stone World',
-    beneficiaryType: 'Vendor',
-    amount: 85000,
-    bankName: 'ICICI Bank',
-    accountNumber: '••••••••7721',
-    ifsc: 'ICIC0003456',
-    status: 'Completed',
-    requestedAt: 'Jan 25, 2025',
-  },
 ];
 
-// In-memory cache
+// Fallback in-memory cache
 let inMemoryDB: CMSDatabase | null = null;
 
-function loadDatabase(): CMSDatabase {
+function loadFallbackDatabase(): CMSDatabase {
   if (inMemoryDB) return inMemoryDB;
-
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
       const data = fs.readFileSync(DB_FILE_PATH, 'utf-8');
       inMemoryDB = JSON.parse(data);
-      if (inMemoryDB) {
-        let needsSave = false;
-        if (!inMemoryDB.partners) { inMemoryDB.partners = INITIAL_PARTNERS; needsSave = true; }
-        if (!inMemoryDB.vendors) { inMemoryDB.vendors = INITIAL_VENDORS; needsSave = true; }
-        if (!inMemoryDB.customers) { inMemoryDB.customers = INITIAL_CUSTOMERS; needsSave = true; }
-        if (!inMemoryDB.coupons) { inMemoryDB.coupons = INITIAL_COUPONS; needsSave = true; }
-        if (!inMemoryDB.supportTickets) { inMemoryDB.supportTickets = INITIAL_SUPPORT_TICKETS; needsSave = true; }
-        if (!inMemoryDB.withdrawals) { inMemoryDB.withdrawals = INITIAL_WITHDRAWALS; needsSave = true; }
-        if (inMemoryDB.products) {
-          inMemoryDB.products = inMemoryDB.products.map((p) => {
-            const base = p.vendorBasePrice || p.pricePerSqFt || 1000;
-            const comm = p.commissionPercent ?? 8;
-            const commAmt = p.commissionAmount ?? Math.round((base * comm) / 100 * 10) / 10;
-            return {
-              ...p,
-              vendorBasePrice: base,
-              commissionPercent: comm,
-              commissionAmount: commAmt,
-              approvalStatus: p.approvalStatus || 'Approved',
-              published: p.published !== undefined ? p.published : true,
-            };
-          });
-        }
-        if (needsSave) {
-          try {
-            saveDatabase(inMemoryDB);
-          } catch {}
-        }
-      }
       return inMemoryDB!;
     }
-  } catch (err) {
-    console.warn('Could not read CMS store from disk, initializing defaults:', err);
-  }
+  } catch {}
 
-  // Fallback / initial setup
   inMemoryDB = {
     products: INITIAL_PRODUCTS,
     workers: INITIAL_WORKERS,
@@ -583,7 +458,7 @@ function loadDatabase(): CMSDatabase {
     enquiries: INITIAL_ENQUIRIES,
     orders: INITIAL_ORDERS,
     bookings: INITIAL_BOOKINGS,
-    payments: [],
+    payments: INITIAL_PAYMENTS,
     partners: INITIAL_PARTNERS,
     vendors: INITIAL_VENDORS,
     customers: INITIAL_CUSTOMERS,
@@ -593,637 +468,1448 @@ function loadDatabase(): CMSDatabase {
     settings: INITIAL_SETTINGS,
     auditLogs: INITIAL_AUDIT_LOGS,
   };
-
-  saveDatabase(inMemoryDB);
   return inMemoryDB;
 }
 
-function saveDatabase(data: CMSDatabase) {
-  inMemoryDB = data;
+function saveFallbackDatabase(db: CMSDatabase): void {
+  inMemoryDB = db;
   try {
-    const dir = path.dirname(DB_FILE_PATH);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(DB_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (err) {
-    console.error('Failed to write CMS store to disk:', err);
+    fs.writeFileSync(DB_FILE_PATH, JSON.stringify(db, null, 2), 'utf-8');
+  } catch {}
+}
+
+export const DEFAULT_CENTRAL_PICKUP: PickupLocationInfo = {
+  name: 'Radhesh & Rudresh Central Stockyard & Quarry Hub',
+  address: 'Plot 42, Marble Industrial Complex, Banjara Hills Rd 12, Hyderabad',
+  phone: '+91 98480 12345',
+  coordinates: [78.4357, 17.4156],
+};
+
+// ==========================================
+// MAPPERS FOR POSTGRESQL RELATIONAL ROWS
+// ==========================================
+
+function mapOrderRow(row: any): ProductOrder {
+  const pickup = typeof row.pickup_location === 'string' ? JSON.parse(row.pickup_location) : (row.pickup_location || DEFAULT_CENTRAL_PICKUP);
+  const deliveryCoords = typeof row.delivery_coordinates === 'string' ? JSON.parse(row.delivery_coordinates) : (row.delivery_coordinates || [78.3845, 17.4483]);
+  const driverLoc = typeof row.driver_location === 'string' ? JSON.parse(row.driver_location) : row.driver_location;
+  
+  let parsedItems = [];
+  if (Array.isArray(row.items)) {
+    parsedItems = row.items.map((it: any) => ({
+      product: it.product || {
+        id: it.productId || 'p-gen',
+        name: it.productName || 'Italian Marble Slab',
+        category: it.productCategory || 'Marble',
+        pricePerSqFt: Number(it.pricePerSqFt || 1000),
+        rating: 4.8,
+        reviewCount: 95,
+        stockSqFt: 5000,
+        minOrderSqFt: 50,
+        description: '',
+        features: [],
+        image: it.productImage || '/assets/prod_italian_statuario_grand.png',
+      },
+      areaSqFt: Number(it.areaSqFt || 100),
+      subtotal: Number(it.subtotal || 0),
+    }));
   }
-}
 
-// ---------------- PRODUCTS ----------------
-export function getProducts(): Product[] {
-  return loadDatabase().products;
-}
-
-export function saveProduct(product: Product): Product {
-  const db = loadDatabase();
-
-  // Pricing & Commission Engine (Vendor Base Price + Commission = Customer Price)
-  const base = Number(product.vendorBasePrice || product.pricePerSqFt || 1000);
-  const commPercent = Number(product.commissionPercent ?? 8);
-  const commAmount = Math.round((base * commPercent) / 100 * 10) / 10;
-  const finalPrice = Math.round(base + commAmount);
-
-  const updatedProduct: Product = {
-    ...product,
-    vendorBasePrice: base,
-    commissionPercent: commPercent,
-    commissionAmount: commAmount,
-    pricePerSqFt: finalPrice,
-    approvalStatus: product.approvalStatus || 'Approved',
-    published: product.published !== undefined ? product.published : true,
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    customerEmail: row.customer_email || undefined,
+    contactName: row.contact_name || row.customer_name,
+    contactPhone: row.contact_phone || row.customer_phone,
+    siteAddress: row.site_address,
+    pickupLocation: pickup,
+    deliveryCoordinates: deliveryCoords,
+    subtotal: Number(row.subtotal),
+    deliveryCharges: Number(row.delivery_charges || 0),
+    totalAmount: Number(row.total_amount),
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status || 'Pending',
+    paymentId: row.payment_id || undefined,
+    status: row.status as OrderStatus,
+    scheduledDeliveryDate: row.scheduled_delivery_date || undefined,
+    scheduledDeliveryWeekday: row.scheduled_delivery_weekday || undefined,
+    scheduledDeliveryTime: row.scheduled_delivery_time || undefined,
+    deliveryNotes: row.delivery_notes || undefined,
+    trackingStep: Number(row.tracking_step || 1),
+    driverLocation: driverLoc || undefined,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+    estimatedDelivery: row.scheduled_delivery_date
+      ? `${row.scheduled_delivery_weekday ? row.scheduled_delivery_weekday + ', ' : ''}${row.scheduled_delivery_date} (${row.scheduled_delivery_time || 'General Shift'})`
+      : 'Scheduled by Admin Dispatch',
+    items: parsedItems,
   };
+}
 
-  const index = db.products.findIndex((p) => p.id === updatedProduct.id);
-  if (index >= 0) {
-    db.products[index] = updatedProduct;
-    addAuditLog('UPDATE_PRODUCT', `Updated product: ${updatedProduct.name} - Selling: ₹${finalPrice} (Base: ₹${base} + Comm ${commPercent}%)`);
-  } else {
-    db.products.unshift(updatedProduct);
-    addAuditLog('CREATE_PRODUCT', `Created product: ${updatedProduct.name} - Selling: ₹${finalPrice}`);
+function mapProductRow(row: any): Product {
+  const gallery = typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery || []);
+  const price = Number(row.price_per_sqft);
+  const comm = Number(row.commission_percent || 8);
+  return {
+    id: row.id,
+    vendorId: row.vendor_id || undefined,
+    name: row.name,
+    category: row.category,
+    pricePerSqFt: price,
+    rating: Number(row.rating || 4.8),
+    reviewCount: Number(row.review_count || 120),
+    stockStatus: (row.status || 'In Stock') as any,
+    availableStockSqFt: Number(row.stock_sqft || 5000),
+    vendorName: row.vendor_name || 'Radhesh & Rudresh Quarry Division',
+    vendorLocation: row.vendor_location || 'Hyderabad',
+    type: row.type || 'Natural Stone',
+    finish: row.finish || 'Polished High Gloss',
+    thickness: row.thickness || '18mm - 20mm',
+    usage: row.usage || 'Flooring, Countertops, Wall Cladding',
+    description: row.description || '',
+    image: row.image || '/assets/prod_italian_statuario_grand.png',
+    galleryImages: Array.isArray(gallery) && gallery.length > 0 ? gallery : [row.image || '/assets/prod_italian_statuario_grand.png'],
+    featured: Boolean(row.featured),
+    bestSeller: Boolean(row.best_seller),
+    vendorBasePrice: price,
+    commissionPercent: comm,
+    commissionAmount: Math.round((price * comm) / 100),
+    approvalStatus: row.approval_status || 'Approved',
+    published: true,
+  };
+}
+
+function mapWorkerRow(row: any): Worker {
+  const portfolio = typeof row.portfolio_images === 'string' ? JSON.parse(row.portfolio_images) : (row.portfolio_images || []);
+  return {
+    id: row.id,
+    name: row.name,
+    skill: row.skill,
+    category: row.category,
+    ratePerDay: Number(row.rate_per_day || 850),
+    ratePerHour: Number(row.rate_per_hour || 120),
+    rating: Number(row.rating || 4.9),
+    reviewCount: Number(row.review_count || 85),
+    experienceYears: Number(row.experience_years || 5),
+    completedJobs: Number(row.completed_jobs || 80),
+    distanceKm: Number(row.distance_km || 2.5),
+    isOnline: Boolean(row.is_online),
+    isAvailableNow: Boolean(row.is_available_now),
+    serviceArea: row.service_area || 'Hyderabad',
+    about: row.about || '',
+    photo: row.photo || '/assets/artisan_1.png',
+    portfolioImages: Array.isArray(portfolio) ? portfolio : [],
+    phone: row.phone || '+91 98480 12345',
+    verified: Boolean(row.verified),
+    estimatedArrivalMin: Number(row.estimated_arrival_min || 30),
+  };
+}
+
+function mapPartnerRow(row: any): Partner {
+  return {
+    id: row.id,
+    type: row.role as 'Worker' | 'Rider',
+    name: row.name,
+    phone: row.phone,
+    email: row.email || `${row.id}@radheshrudresh.com`,
+    password: row.password || 'password123',
+    city: row.city || 'Hyderabad',
+    serviceArea: row.service_area || 'All Hyderabad & Secunderabad',
+    photo: row.photo || '/assets/artisan_1.png',
+    idProofUrl: row.id_proof_url || 'https://rudra-infra.s3.ap-south-2.amazonaws.com/kyc/proof.pdf',
+    verified: Boolean(row.verified !== false),
+    isOnline: Boolean(row.on_duty),
+    status: row.status || 'Approved',
+    rating: Number(row.rating || 4.8),
+    completedJobs: Number(row.total_completed_jobs || 0),
+    totalEarnings: Number(row.total_earnings || 0),
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+    category: row.service_category || 'Marble Fitter',
+    skill: row.skill || 'Italian Marble Laying',
+    experienceYears: Number(row.experience_years || 3),
+    about: row.about || '',
+    vehicleType: row.vehicle_type || undefined,
+    vehicleNumber: row.vehicle_number || undefined,
+    drivingLicenseNumber: row.driving_license || undefined,
+  };
+}
+
+function mapVendorRow(row: any): Vendor {
+  return {
+    id: row.id,
+    name: row.contact_person || row.business_name,
+    businessName: row.business_name,
+    businessType: 'Marble & Granite',
+    phone: row.phone,
+    email: row.email,
+    location: `${row.city || 'Hyderabad'}, ${row.state || 'TS'}`,
+    kycStatus: row.kyc_status === 'Approved' ? 'Verified' : (row.kyc_status as any),
+    status: row.status as any,
+    productsCount: 24,
+    totalSales: 4850000,
+    walletBalance: 395000,
+    commissionRate: Number(row.commission_percent || 8),
+    joinedDate: row.created_at ? new Date(row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Jan 15, 2025',
+    kycDocUrl: 'https://rudra-infra.s3.ap-south-2.amazonaws.com/kyc/gst.pdf',
+  };
+}
+
+function mapCustomerRow(row: any): Customer {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    email: row.email || '',
+    location: row.city || 'Hyderabad',
+    status: (row.status || 'Active') as any,
+    totalOrders: Number(row.total_orders || 0),
+    totalSpent: Number(row.total_spent || 0),
+    totalBookings: 1,
+    joinedDate: row.created_at ? new Date(row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Jan 10, 2025',
+  };
+}
+
+// ==========================================
+// PRODUCTS (POSTGRESQL RDS QUERIES)
+// ==========================================
+
+export async function getProducts(): Promise<Product[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM products ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapProductRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getProducts error, falling back to local store:', (err as any).message);
+    }
   }
-  saveDatabase(db);
-  return updatedProduct;
+  return loadFallbackDatabase().products;
 }
 
-export function deleteProduct(productId: string): boolean {
-  const db = loadDatabase();
-  const target = db.products.find((p) => p.id === productId);
-  if (!target) return false;
+export async function saveProduct(product: Product): Promise<Product> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = product.id || `prod-${Date.now()}`;
+      await query(
+        `INSERT INTO products (
+          id, vendor_id, name, category, price_per_sqft, rating, review_count,
+          stock_sqft, min_order_sqft, description, features, image, gallery,
+          status, approval_status, commission_percent
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+        ) ON CONFLICT (id) DO UPDATE SET
+          vendor_id = EXCLUDED.vendor_id,
+          name = EXCLUDED.name,
+          category = EXCLUDED.category,
+          price_per_sqft = EXCLUDED.price_per_sqft,
+          rating = EXCLUDED.rating,
+          review_count = EXCLUDED.review_count,
+          stock_sqft = EXCLUDED.stock_sqft,
+          min_order_sqft = EXCLUDED.min_order_sqft,
+          description = EXCLUDED.description,
+          features = EXCLUDED.features,
+          image = EXCLUDED.image,
+          gallery = EXCLUDED.gallery,
+          status = EXCLUDED.status,
+          approval_status = EXCLUDED.approval_status,
+          commission_percent = EXCLUDED.commission_percent`,
+        [
+          id,
+          product.vendorId || null,
+          product.name,
+          product.category,
+          product.pricePerSqFt,
+          product.rating || 4.8,
+          product.reviewCount || 120,
+          product.availableStockSqFt || 5000,
+          50,
+          product.description || '',
+          JSON.stringify([]),
+          product.image || '/assets/prod_italian_statuario_grand.png',
+          JSON.stringify(product.galleryImages || []),
+          product.stockStatus || 'In Stock',
+          product.approvalStatus || 'Approved',
+          product.commissionPercent || 8,
+        ]
+      );
+      product.id = id;
+      return product;
+    } catch (err) {
+      console.warn('PostgreSQL saveProduct error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.products.findIndex((p) => p.id === product.id);
+  if (index >= 0) {
+    db.products[index] = product;
+  } else {
+    product.id = product.id || `prod-${Date.now()}`;
+    db.products.unshift(product);
+  }
+  saveFallbackDatabase(db);
+  return product;
+}
+
+export async function deleteProduct(productId: string): Promise<boolean> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('DELETE FROM products WHERE id = $1', [productId]);
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      console.warn('PostgreSQL deleteProduct error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const initLen = db.products.length;
   db.products = db.products.filter((p) => p.id !== productId);
-  addAuditLog('DELETE_PRODUCT', `Deleted product: ${target.name} (${productId})`);
-  saveDatabase(db);
-  return true;
+  if (db.products.length !== initLen) {
+    saveFallbackDatabase(db);
+    return true;
+  }
+  return false;
 }
 
-// ---------------- WORKERS / ARTISANS ----------------
-export function getWorkers(): Worker[] {
-  return loadDatabase().workers;
+// ==========================================
+// WORKERS & ARTISANS (POSTGRESQL RDS)
+// ==========================================
+
+export async function getWorkers(): Promise<Worker[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM workers ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapWorkerRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getWorkers error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().workers;
 }
 
-export function saveWorker(worker: Worker): Worker {
-  const db = loadDatabase();
+export async function saveWorker(worker: Worker): Promise<Worker> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = worker.id || `worker-${Date.now()}`;
+      await query(
+        `INSERT INTO workers (
+          id, name, skill, category, rating, review_count, experience_years,
+          distance_km, is_online, is_available_now, service_area, about, photo,
+          portfolio_images, phone, whatsapp, verified
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+        ) ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          skill = EXCLUDED.skill,
+          category = EXCLUDED.category,
+          rating = EXCLUDED.rating,
+          review_count = EXCLUDED.review_count,
+          experience_years = EXCLUDED.experience_years,
+          distance_km = EXCLUDED.distance_km,
+          is_online = EXCLUDED.is_online,
+          is_available_now = EXCLUDED.is_available_now,
+          service_area = EXCLUDED.service_area,
+          about = EXCLUDED.about,
+          photo = EXCLUDED.photo,
+          portfolio_images = EXCLUDED.portfolio_images,
+          phone = EXCLUDED.phone,
+          whatsapp = EXCLUDED.whatsapp,
+          verified = EXCLUDED.verified`,
+        [
+          id,
+          worker.name,
+          worker.skill,
+          worker.category,
+          worker.rating || 4.9,
+          worker.reviewCount || 85,
+          worker.experienceYears || 5,
+          worker.distanceKm || 2.5,
+          worker.isOnline ?? true,
+          worker.isAvailableNow ?? true,
+          worker.serviceArea || 'Hyderabad',
+          worker.about || '',
+          worker.photo || '/assets/artisan_1.png',
+          JSON.stringify(worker.portfolioImages || []),
+          worker.phone || '+91 98480 12345',
+          worker.whatsapp || '+91 98480 12345',
+          worker.verified ?? true,
+        ]
+      );
+      worker.id = id;
+      return worker;
+    } catch (err) {
+      console.warn('PostgreSQL saveWorker error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
   const index = db.workers.findIndex((w) => w.id === worker.id);
   if (index >= 0) {
     db.workers[index] = worker;
-    addAuditLog('UPDATE_WORKER', `Updated worker profile: ${worker.name}`);
   } else {
+    worker.id = worker.id || `worker-${Date.now()}`;
     db.workers.unshift(worker);
-    addAuditLog('CREATE_WORKER', `Added new verified artisan: ${worker.name}`);
   }
-  saveDatabase(db);
+  saveFallbackDatabase(db);
   return worker;
 }
 
-export function deleteWorker(workerId: string): boolean {
-  const db = loadDatabase();
-  const target = db.workers.find((w) => w.id === workerId);
-  if (!target) return false;
+export async function deleteWorker(workerId: string): Promise<boolean> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('DELETE FROM workers WHERE id = $1', [workerId]);
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      console.warn('PostgreSQL deleteWorker error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const initLen = db.workers.length;
   db.workers = db.workers.filter((w) => w.id !== workerId);
-  addAuditLog('DELETE_WORKER', `Deleted artisan: ${target.name} (${workerId})`);
-  saveDatabase(db);
-  return true;
+  if (db.workers.length !== initLen) {
+    saveFallbackDatabase(db);
+    return true;
+  }
+  return false;
 }
 
-// ---------------- HERO SLIDES ----------------
-export function getHeroSlides(): HeroSlide[] {
-  return loadDatabase().heroSlides;
+// ==========================================
+// ORDERS (POSTGRESQL RDS QUERIES)
+// ==========================================
+
+const ORDERS_SELECT_QUERY = `
+  SELECT 
+    o.id,
+    o.customer_name,
+    o.customer_phone,
+    o.customer_email,
+    o.contact_name,
+    o.contact_phone,
+    o.site_address,
+    o.pickup_location,
+    o.delivery_coordinates,
+    o.subtotal,
+    o.delivery_charges,
+    o.total_amount,
+    o.payment_method,
+    o.payment_status,
+    o.payment_id,
+    o.status,
+    o.scheduled_delivery_date,
+    o.scheduled_delivery_weekday,
+    o.scheduled_delivery_time,
+    o.delivery_notes,
+    o.tracking_step,
+    o.driver_location,
+    o.created_at,
+    COALESCE(
+      json_agg(
+        json_build_object(
+          'productId', oi.product_id,
+          'productName', oi.product_name,
+          'productImage', oi.product_image,
+          'productCategory', oi.product_category,
+          'pricePerSqFt', oi.price_per_sqft,
+          'areaSqFt', oi.area_sqft,
+          'subtotal', oi.subtotal
+        )
+      ) FILTER (WHERE oi.id IS NOT NULL), '[]'::json
+    ) AS items
+  FROM orders o
+  LEFT JOIN order_items oi ON o.id = oi.order_id
+`;
+
+export async function getOrders(): Promise<ProductOrder[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const sql = `${ORDERS_SELECT_QUERY} GROUP BY o.id ORDER BY o.created_at DESC`;
+      const res = await query(sql);
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapOrderRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getOrders error, falling back:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().orders;
 }
 
-export function saveHeroSlides(slides: HeroSlide[]): HeroSlide[] {
-  const db = loadDatabase();
+export async function getOrderById(id: string): Promise<ProductOrder | null> {
+  if (isPostgresConfigured()) {
+    try {
+      const sql = `${ORDERS_SELECT_QUERY} WHERE o.id = $1 GROUP BY o.id LIMIT 1`;
+      const res = await query(sql, [id]);
+      if (res.rows && res.rows.length > 0) {
+        return mapOrderRow(res.rows[0]);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getOrderById error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  return db.orders.find((o) => o.id === id) || null;
+}
+
+export async function saveOrder(order: ProductOrder): Promise<ProductOrder> {
+  const pickup = order.pickupLocation || DEFAULT_CENTRAL_PICKUP;
+  const deliveryCoords = order.deliveryCoordinates || [78.3845, 17.4483];
+
+  if (isPostgresConfigured()) {
+    try {
+      const id = order.id || `ORD-${Date.now()}`;
+      await query(
+        `INSERT INTO orders (
+          id, customer_name, customer_phone, customer_email, contact_name, contact_phone,
+          site_address, pickup_location, delivery_coordinates, subtotal, delivery_charges,
+          total_amount, payment_method, payment_status, payment_id, status,
+          scheduled_delivery_date, scheduled_delivery_weekday, scheduled_delivery_time,
+          delivery_notes, tracking_step, driver_location, created_at
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
+        ) ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          payment_status = EXCLUDED.payment_status,
+          payment_id = EXCLUDED.payment_id,
+          scheduled_delivery_date = EXCLUDED.scheduled_delivery_date,
+          scheduled_delivery_weekday = EXCLUDED.scheduled_delivery_weekday,
+          scheduled_delivery_time = EXCLUDED.scheduled_delivery_time,
+          delivery_notes = EXCLUDED.delivery_notes,
+          tracking_step = EXCLUDED.tracking_step,
+          driver_location = EXCLUDED.driver_location,
+          updated_at = CURRENT_TIMESTAMP`,
+        [
+          id,
+          order.customerName || order.contactName,
+          order.customerPhone || order.contactPhone,
+          order.customerEmail || null,
+          order.contactName,
+          order.contactPhone,
+          order.siteAddress,
+          JSON.stringify(pickup),
+          JSON.stringify(deliveryCoords),
+          order.subtotal,
+          order.deliveryCharges || 0,
+          order.totalAmount,
+          order.paymentMethod,
+          order.paymentStatus || 'Pending',
+          order.paymentId || null,
+          order.status || 'Placed',
+          order.scheduledDeliveryDate || null,
+          order.scheduledDeliveryWeekday || null,
+          order.scheduledDeliveryTime || null,
+          order.deliveryNotes || null,
+          order.trackingStep || 1,
+          order.driverLocation ? JSON.stringify(order.driverLocation) : null,
+          order.createdAt ? new Date(order.createdAt) : new Date(),
+        ]
+      );
+
+      // Upsert order items
+      if (order.items && order.items.length > 0) {
+        await query('DELETE FROM order_items WHERE order_id = $1', [id]);
+        for (const item of order.items) {
+          await query(
+            `INSERT INTO order_items (
+              order_id, product_id, product_name, product_image, product_category,
+              price_per_sqft, area_sqft, subtotal
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [
+              id,
+              item.product?.id || null,
+              item.product?.name || 'Marble Slab',
+              item.product?.image || '/assets/prod_italian_statuario_grand.png',
+              item.product?.category || 'Marble',
+              item.product?.pricePerSqFt || 0,
+              item.areaSqFt || 100,
+              item.subtotal || 0,
+            ]
+          );
+        }
+      }
+
+      order.id = id;
+      order.pickupLocation = pickup;
+      order.deliveryCoordinates = deliveryCoords;
+      return order;
+    } catch (err) {
+      console.warn('PostgreSQL saveOrder error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.orders.findIndex((o) => o.id === order.id);
+  order.pickupLocation = pickup;
+  order.deliveryCoordinates = deliveryCoords;
+
+  if (index >= 0) {
+    db.orders[index] = order;
+  } else {
+    order.id = order.id || `ORD-${Date.now()}`;
+    db.orders.unshift(order);
+  }
+  saveFallbackDatabase(db);
+  return order;
+}
+
+export async function updateOrderStatusAndSchedule(
+  orderId: string,
+  status: OrderStatus,
+  trackingStep: number,
+  scheduledDeliveryDate?: string,
+  scheduledDeliveryWeekday?: string,
+  scheduledDeliveryTime?: string,
+  deliveryNotes?: string,
+  updatedBy: string = 'Super Admin'
+): Promise<ProductOrder | null> {
+  if (isPostgresConfigured()) {
+    try {
+      await query(
+        `UPDATE orders SET
+          status = $1,
+          tracking_step = $2,
+          scheduled_delivery_date = COALESCE($3, scheduled_delivery_date),
+          scheduled_delivery_weekday = COALESCE($4, scheduled_delivery_weekday),
+          scheduled_delivery_time = COALESCE($5, scheduled_delivery_time),
+          delivery_notes = COALESCE($6, delivery_notes),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $7`,
+        [
+          status,
+          trackingStep,
+          scheduledDeliveryDate || null,
+          scheduledDeliveryWeekday || null,
+          scheduledDeliveryTime || null,
+          deliveryNotes || null,
+          orderId,
+        ]
+      );
+
+      await query(
+        `INSERT INTO order_status_history (order_id, status, notes, updated_by)
+         VALUES ($1, $2, $3, $4)`,
+        [orderId, status, deliveryNotes || `Status updated to ${status}`, updatedBy]
+      );
+
+      return await getOrderById(orderId);
+    } catch (err) {
+      console.warn('PostgreSQL updateOrderStatus error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.orders.findIndex((o) => o.id === orderId);
+  if (index === -1) return null;
+
+  const order = db.orders[index];
+  order.status = status;
+  order.trackingStep = trackingStep;
+  if (scheduledDeliveryDate) order.scheduledDeliveryDate = scheduledDeliveryDate;
+  if (scheduledDeliveryWeekday) order.scheduledDeliveryWeekday = scheduledDeliveryWeekday;
+  if (scheduledDeliveryTime) order.scheduledDeliveryTime = scheduledDeliveryTime;
+  if (deliveryNotes) order.deliveryNotes = deliveryNotes;
+
+  if (order.scheduledDeliveryDate) {
+    order.estimatedDelivery = `${order.scheduledDeliveryWeekday ? order.scheduledDeliveryWeekday + ', ' : ''}${order.scheduledDeliveryDate} (${order.scheduledDeliveryTime || 'General Slot'})`;
+  }
+
+  db.orders[index] = order;
+  saveFallbackDatabase(db);
+  return order;
+}
+
+export async function updateOrderLiveLocation(
+  orderId: string,
+  location: DriverLiveLocation
+): Promise<ProductOrder | null> {
+  if (isPostgresConfigured()) {
+    try {
+      await query(
+        `UPDATE orders SET
+          driver_location = $1,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2`,
+        [JSON.stringify(location), orderId]
+      );
+      return await getOrderById(orderId);
+    } catch (err) {
+      console.warn('PostgreSQL updateOrderLiveLocation error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.orders.findIndex((o) => o.id === orderId);
+  if (index === -1) return null;
+
+  db.orders[index].driverLocation = location;
+  saveFallbackDatabase(db);
+  return db.orders[index];
+}
+
+// ==========================================
+// PARTNERS (FLEET & RIDERS)
+// ==========================================
+
+export async function getPartners(): Promise<Partner[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM partners ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapPartnerRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getPartners error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().partners;
+}
+
+export async function getPartnerById(id: string): Promise<Partner | undefined> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM partners WHERE id = $1 LIMIT 1', [id]);
+      if (res.rows && res.rows.length > 0) {
+        return mapPartnerRow(res.rows[0]);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getPartnerById error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().partners.find((p) => p.id === id);
+}
+
+export async function getPartnerByPhone(phone: string): Promise<Partner | undefined> {
+  const clean = phone.replace(/\D/g, '');
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query(
+        `SELECT * FROM partners 
+         WHERE regexp_replace(phone, '\\D', '', 'g') = $1
+         LIMIT 1`,
+        [clean]
+      );
+      if (res.rows && res.rows.length > 0) {
+        return mapPartnerRow(res.rows[0]);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getPartnerByPhone error, using fallback:', (err as any).message);
+    }
+  }
+
+  return loadFallbackDatabase().partners.find((p) => {
+    const pClean = p.phone.replace(/\D/g, '');
+    return pClean === clean || pClean.endsWith(clean) || clean.endsWith(pClean);
+  });
+}
+
+export async function savePartner(partner: Partner): Promise<Partner> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = partner.id || `partner-${Date.now()}`;
+      await query(
+        `INSERT INTO partners (
+          id, name, phone, role, service_category, city, experience_years,
+          status, on_duty, total_completed_jobs, total_earnings, vehicle_type,
+          vehicle_number, driving_license, photo, created_at
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+        ) ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          phone = EXCLUDED.phone,
+          status = EXCLUDED.status,
+          on_duty = EXCLUDED.on_duty,
+          total_completed_jobs = EXCLUDED.total_completed_jobs,
+          total_earnings = EXCLUDED.total_earnings,
+          photo = EXCLUDED.photo`,
+        [
+          id,
+          partner.name,
+          partner.phone,
+          partner.type,
+          partner.category || 'Marble Fitter',
+          partner.city || 'Hyderabad',
+          partner.experienceYears || 3,
+          partner.status || 'Approved',
+          partner.isOnline ?? false,
+          partner.completedJobs || 0,
+          partner.totalEarnings || 0,
+          partner.vehicleType || null,
+          partner.vehicleNumber || null,
+          partner.drivingLicenseNumber || null,
+          partner.photo || '/assets/artisan_1.png',
+          partner.createdAt ? new Date(partner.createdAt) : new Date(),
+        ]
+      );
+      partner.id = id;
+      return partner;
+    } catch (err) {
+      console.warn('PostgreSQL savePartner error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.partners.findIndex((p) => p.id === partner.id);
+  if (index >= 0) {
+    db.partners[index] = partner;
+  } else {
+    partner.id = partner.id || `partner-${Date.now()}`;
+    db.partners.unshift(partner);
+  }
+  saveFallbackDatabase(db);
+  return partner;
+}
+
+export async function updatePartnerStatus(
+  id: string,
+  status: Partner['status']
+): Promise<Partner | null> {
+  if (isPostgresConfigured()) {
+    try {
+      await query('UPDATE partners SET status = $1 WHERE id = $2', [status, id]);
+      return (await getPartnerById(id)) || null;
+    } catch (err) {
+      console.warn('PostgreSQL updatePartnerStatus error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const partner = db.partners.find((p) => p.id === id);
+  if (!partner) return null;
+  partner.status = status;
+  saveFallbackDatabase(db);
+  return partner;
+}
+
+export async function updatePartnerDuty(id: string, isOnline: boolean): Promise<Partner | null> {
+  if (isPostgresConfigured()) {
+    try {
+      await query('UPDATE partners SET on_duty = $1, last_active = CURRENT_TIMESTAMP WHERE id = $2', [isOnline, id]);
+      return (await getPartnerById(id)) || null;
+    } catch (err) {
+      console.warn('PostgreSQL updatePartnerDuty error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const partner = db.partners.find((p) => p.id === id);
+  if (!partner) return null;
+  partner.isOnline = isOnline;
+  saveFallbackDatabase(db);
+  return partner;
+}
+
+// ==========================================
+// VENDORS & SUPPLIERS
+// ==========================================
+
+export async function getVendors(): Promise<Vendor[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM vendors ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapVendorRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getVendors error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().vendors;
+}
+
+export async function saveVendor(vendor: Vendor): Promise<Vendor> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = vendor.id || `vend-${Date.now()}`;
+      await query(
+        `INSERT INTO vendors (
+          id, business_name, contact_person, email, phone, password,
+          city, state, status, kyc_status, commission_percent
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+        ) ON CONFLICT (id) DO UPDATE SET
+          business_name = EXCLUDED.business_name,
+          contact_person = EXCLUDED.contact_person,
+          phone = EXCLUDED.phone,
+          status = EXCLUDED.status,
+          kyc_status = EXCLUDED.kyc_status,
+          commission_percent = EXCLUDED.commission_percent,
+          updated_at = CURRENT_TIMESTAMP`,
+        [
+          id,
+          vendor.businessName,
+          vendor.name,
+          vendor.email,
+          vendor.phone,
+          'Vendor@2026!',
+          vendor.location?.split(',')[0]?.trim() || 'Hyderabad',
+          vendor.location?.split(',')[1]?.trim() || 'TS',
+          vendor.status || 'Active',
+          vendor.kycStatus === 'Verified' ? 'Approved' : 'Pending',
+          vendor.commissionRate || 8,
+        ]
+      );
+      vendor.id = id;
+      return vendor;
+    } catch (err) {
+      console.warn('PostgreSQL saveVendor error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.vendors.findIndex((v) => v.id === vendor.id);
+  if (index >= 0) {
+    db.vendors[index] = vendor;
+  } else {
+    vendor.id = vendor.id || `vend-${Date.now()}`;
+    db.vendors.unshift(vendor);
+  }
+  saveFallbackDatabase(db);
+  return vendor;
+}
+
+export async function updateVendorStatus(
+  id: string,
+  status: 'Active' | 'Suspended' | 'Pending',
+  kycStatus?: 'Verified' | 'Pending' | 'Rejected'
+): Promise<Vendor | null> {
+  if (isPostgresConfigured()) {
+    try {
+      const kycVal = kycStatus === 'Verified' ? 'Approved' : (kycStatus || 'Approved');
+      await query(
+        `UPDATE vendors SET
+          status = $1,
+          kyc_status = COALESCE($2, kyc_status),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3`,
+        [status, kycVal, id]
+      );
+      const res = await query('SELECT * FROM vendors WHERE id = $1 LIMIT 1', [id]);
+      if (res.rows.length > 0) return mapVendorRow(res.rows[0]);
+    } catch (err) {
+      console.warn('PostgreSQL updateVendorStatus error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const vendor = db.vendors.find((v) => v.id === id);
+  if (!vendor) return null;
+  vendor.status = status;
+  if (kycStatus) vendor.kycStatus = kycStatus;
+  saveFallbackDatabase(db);
+  return vendor;
+}
+
+export async function deleteVendor(id: string): Promise<boolean> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('DELETE FROM vendors WHERE id = $1', [id]);
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      console.warn('PostgreSQL deleteVendor error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const init = db.vendors.length;
+  db.vendors = db.vendors.filter((v) => v.id !== id);
+  if (db.vendors.length !== init) {
+    saveFallbackDatabase(db);
+    return true;
+  }
+  return false;
+}
+
+// ==========================================
+// CUSTOMERS & CLIENTS
+// ==========================================
+
+export async function getCustomers(): Promise<Customer[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM customers ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map(mapCustomerRow);
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getCustomers error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().customers;
+}
+
+export async function updateCustomerStatus(
+  id: string,
+  status: 'Active' | 'Blocked'
+): Promise<Customer | null> {
+  if (isPostgresConfigured()) {
+    try {
+      await query('UPDATE customers SET status = $1 WHERE id = $2', [status, id]);
+      const res = await query('SELECT * FROM customers WHERE id = $1 LIMIT 1', [id]);
+      if (res.rows.length > 0) return mapCustomerRow(res.rows[0]);
+    } catch (err) {
+      console.warn('PostgreSQL updateCustomerStatus error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const customer = db.customers.find((c) => c.id === id);
+  if (!customer) return null;
+  customer.status = status;
+  saveFallbackDatabase(db);
+  return customer;
+}
+
+// ==========================================
+// PAYMENTS & TRANSACTIONS
+// ==========================================
+
+export async function getPayments(): Promise<PaymentRecord[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM payments ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map((row: any) => ({
+          id: row.id,
+          razorpayOrderId: row.razorpay_order_id || row.order_id || `order_${row.id}`,
+          razorpayPaymentId: row.razorpay_payment_id || row.transaction_ref,
+          amount: Number(row.amount),
+          currency: row.currency || 'INR',
+          status: (row.status === 'captured' || row.status === 'Success') ? 'captured' : (row.status === 'failed' ? 'failed' : 'pending'),
+          customerName: row.customer_name || 'Valued Customer',
+          customerPhone: row.customer_phone || '+91 98490 00000',
+          referenceType: (row.reference_type as any) || 'order',
+          referenceId: row.reference_id || row.order_id || `ref_${row.id}`,
+          createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+        }));
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getPayments error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().payments;
+}
+
+export async function recordPayment(payment: PaymentRecord): Promise<PaymentRecord> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = payment.id || `pay-${Date.now()}`;
+      await query(
+        `INSERT INTO payments (
+          id, order_id, customer_name, amount, method, status, transaction_ref, date
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          transaction_ref = EXCLUDED.transaction_ref`,
+        [
+          id,
+          payment.referenceId || null,
+          payment.customerName,
+          payment.amount,
+          'Razorpay',
+          payment.status,
+          payment.razorpayPaymentId || payment.razorpayOrderId,
+          payment.createdAt ? new Date(payment.createdAt) : new Date(),
+        ]
+      );
+      payment.id = id;
+      return payment;
+    } catch (err) {
+      console.warn('PostgreSQL recordPayment error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  payment.id = payment.id || `pay-${Date.now()}`;
+  db.payments.unshift(payment);
+  saveFallbackDatabase(db);
+  return payment;
+}
+
+// ==========================================
+// WORKER BOOKINGS
+// ==========================================
+
+export async function getBookings(): Promise<WorkerBooking[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM worker_bookings ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map((row: any) => ({
+          id: row.id,
+          workerId: row.worker_id,
+          workerName: row.worker_name,
+          workerSkill: row.worker_skill,
+          workerPhoto: row.worker_photo,
+          requirementType: row.requirement_type,
+          numberOfWorkers: Number(row.number_of_workers || 1),
+          date: row.date,
+          timeSlot: row.time_slot,
+          siteAddress: row.site_address,
+          jobDescription: row.job_description,
+          ratePerUnit: Number(row.rate_per_unit || 0),
+          totalAmount: Number(row.total_amount || 0),
+          status: row.status,
+          paymentMethod: row.payment_method,
+          paymentId: row.payment_id,
+          paymentStatus: row.payment_status,
+          trackingStep: Number(row.tracking_step || 1),
+          createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+        }));
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getBookings error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().bookings;
+}
+
+export async function saveBooking(booking: WorkerBooking): Promise<WorkerBooking> {
+  if (isPostgresConfigured()) {
+    try {
+      const id = booking.id || `wb-${Date.now()}`;
+      await query(
+        `INSERT INTO worker_bookings (
+          id, worker_id, worker_name, worker_skill, worker_photo, requirement_type,
+          number_of_workers, date, time_slot, site_address, job_description,
+          rate_per_unit, total_amount, status, payment_method, payment_id,
+          payment_status, tracking_step
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
+        ) ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          tracking_step = EXCLUDED.tracking_step,
+          payment_status = EXCLUDED.payment_status`,
+        [
+          id,
+          booking.workerId || null,
+          booking.workerName,
+          booking.workerSkill || '',
+          booking.workerPhoto || '/assets/artisan_1.png',
+          booking.requirementType || 'Per Day Basis',
+          booking.numberOfWorkers || 1,
+          booking.date,
+          booking.timeSlot,
+          booking.siteAddress,
+          booking.jobDescription || '',
+          booking.ratePerUnit || 0,
+          booking.totalAmount || 0,
+          booking.status || 'Accepted',
+          booking.paymentMethod || 'Direct Artisan Discussion',
+          booking.paymentId || null,
+          booking.paymentStatus || 'Pending',
+          booking.trackingStep || 1,
+        ]
+      );
+      booking.id = id;
+      return booking;
+    } catch (err) {
+      console.warn('PostgreSQL saveBooking error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  const index = db.bookings.findIndex((b) => b.id === booking.id);
+  if (index >= 0) {
+    db.bookings[index] = booking;
+  } else {
+    booking.id = booking.id || `wb-${Date.now()}`;
+    db.bookings.unshift(booking);
+  }
+  saveFallbackDatabase(db);
+  return booking;
+}
+
+// ==========================================
+// SITE SETTINGS, AUDIT LOGS, COUPONS, ETC.
+// ==========================================
+
+export async function getSettings(): Promise<SiteSettings> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT key, value FROM site_settings');
+      if (res.rows && res.rows.length > 0) {
+        const s: any = { ...INITIAL_SETTINGS };
+        for (const row of res.rows) {
+          s[row.key] = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+        }
+        return s;
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getSettings error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().settings;
+}
+
+export async function updateSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
+  if (isPostgresConfigured()) {
+    try {
+      for (const [key, val] of Object.entries(settings)) {
+        await query(
+          `INSERT INTO site_settings (key, value, updated_at)
+           VALUES ($1, $2, CURRENT_TIMESTAMP)
+           ON CONFLICT (key) DO UPDATE SET
+             value = EXCLUDED.value,
+             updated_at = CURRENT_TIMESTAMP`,
+          [key, JSON.stringify(val)]
+        );
+      }
+      return await getSettings();
+    } catch (err) {
+      console.warn('PostgreSQL updateSettings error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  db.settings = { ...db.settings, ...settings };
+  saveFallbackDatabase(db);
+  return db.settings;
+}
+
+export async function getAuditLogs(): Promise<AuditLog[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 100');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map((row: any) => ({
+          id: String(row.id),
+          action: row.action,
+          details: row.details,
+          user: row.user_name,
+          timestamp: row.timestamp ? new Date(row.timestamp).toISOString() : new Date().toISOString(),
+        }));
+      }
+    } catch (err) {
+      console.warn('PostgreSQL getAuditLogs error, using fallback:', (err as any).message);
+    }
+  }
+  return loadFallbackDatabase().auditLogs;
+}
+
+export async function addAuditLog(action: string, details: string, user: string = 'Admin'): Promise<AuditLog> {
+  const log: AuditLog = {
+    id: `log-${Date.now()}`,
+    action,
+    details,
+    user,
+    timestamp: new Date().toISOString(),
+  };
+
+  if (isPostgresConfigured()) {
+    try {
+      await query(
+        'INSERT INTO audit_logs (action, details, user_name) VALUES ($1, $2, $3)',
+        [action, details, user]
+      );
+      return log;
+    } catch (err) {
+      console.warn('PostgreSQL addAuditLog error, using fallback:', (err as any).message);
+    }
+  }
+
+  const db = loadFallbackDatabase();
+  db.auditLogs.unshift(log);
+  if (db.auditLogs.length > 100) db.auditLogs.pop();
+  saveFallbackDatabase(db);
+  return log;
+}
+
+export async function getHeroSlides(): Promise<HeroSlide[]> {
+  return loadFallbackDatabase().heroSlides;
+}
+
+export async function saveHeroSlides(slides: HeroSlide[]): Promise<HeroSlide[]> {
+  const db = loadFallbackDatabase();
   db.heroSlides = slides;
-  addAuditLog('UPDATE_HERO_SLIDES', `Updated ${slides.length} hero banner slides.`);
-  saveDatabase(db);
-  return slides;
+  saveFallbackDatabase(db);
+  return db.heroSlides;
 }
 
-// ---------------- CATEGORIES ----------------
-export function getCategories(): HomeCategoryCard[] {
-  return loadDatabase().categories;
+export async function getCategories(): Promise<HomeCategoryCard[]> {
+  return loadFallbackDatabase().categories;
 }
 
-export function saveCategories(categories: HomeCategoryCard[]): HomeCategoryCard[] {
-  const db = loadDatabase();
+export async function saveCategories(categories: HomeCategoryCard[]): Promise<HomeCategoryCard[]> {
+  const db = loadFallbackDatabase();
   db.categories = categories;
-  addAuditLog('UPDATE_CATEGORIES', `Updated ${categories.length} category cards.`);
-  saveDatabase(db);
-  return categories;
+  saveFallbackDatabase(db);
+  return db.categories;
 }
 
-// ---------------- PROJECTS ----------------
-export function getProjects(): Project[] {
-  return loadDatabase().projects;
+export async function getProjects(): Promise<Project[]> {
+  if (isPostgresConfigured()) {
+    try {
+      const res = await query('SELECT * FROM projects ORDER BY created_at DESC');
+      if (res.rows && res.rows.length > 0) {
+        return res.rows.map((r: any) => ({
+          id: r.id,
+          title: r.title,
+          client: r.client,
+          location: r.location,
+          category: r.category,
+          image: r.image,
+          galleryImages: typeof r.gallery_images === 'string' ? JSON.parse(r.gallery_images) : (r.gallery_images || []),
+          description: r.description,
+          completionYear: r.completion_year,
+          featured: Boolean(r.featured),
+        }));
+      }
+    } catch (err) {}
+  }
+  return loadFallbackDatabase().projects;
 }
 
-export function saveProject(project: Project): Project {
-  const db = loadDatabase();
+export async function saveProject(project: Project): Promise<Project> {
+  const db = loadFallbackDatabase();
   const index = db.projects.findIndex((p) => p.id === project.id);
   if (index >= 0) {
     db.projects[index] = project;
-    addAuditLog('UPDATE_PROJECT', `Updated architectural project: ${project.title}`);
   } else {
+    project.id = project.id || `proj-${Date.now()}`;
     db.projects.unshift(project);
-    addAuditLog('CREATE_PROJECT', `Added architectural project: ${project.title}`);
   }
-  saveDatabase(db);
+  saveFallbackDatabase(db);
   return project;
 }
 
-export function deleteProject(projectId: string): boolean {
-  const db = loadDatabase();
-  const target = db.projects.find((p) => p.id === projectId);
-  if (!target) return false;
+export async function deleteProject(projectId: string): Promise<boolean> {
+  const db = loadFallbackDatabase();
+  const init = db.projects.length;
   db.projects = db.projects.filter((p) => p.id !== projectId);
-  addAuditLog('DELETE_PROJECT', `Deleted project: ${target.title}`);
-  saveDatabase(db);
-  return true;
+  if (db.projects.length !== init) {
+    saveFallbackDatabase(db);
+    return true;
+  }
+  return false;
 }
 
-// ---------------- GALLERY ----------------
-export function getGallery(): GalleryItem[] {
-  return loadDatabase().gallery;
+export async function getGallery(): Promise<GalleryItem[]> {
+  return loadFallbackDatabase().gallery;
 }
 
-export function saveGalleryItem(item: GalleryItem): GalleryItem {
-  const db = loadDatabase();
+export async function saveGalleryItem(item: GalleryItem): Promise<GalleryItem> {
+  const db = loadFallbackDatabase();
   const index = db.gallery.findIndex((g) => g.id === item.id);
   if (index >= 0) {
     db.gallery[index] = item;
-    addAuditLog('UPDATE_GALLERY', `Updated gallery item: ${item.title}`);
   } else {
+    item.id = item.id || `gal-${Date.now()}`;
     db.gallery.unshift(item);
-    addAuditLog('CREATE_GALLERY', `Added gallery slab: ${item.title}`);
   }
-  saveDatabase(db);
+  saveFallbackDatabase(db);
   return item;
 }
 
-export function deleteGalleryItem(id: string): boolean {
-  const db = loadDatabase();
-  const target = db.gallery.find((g) => g.id === id);
-  if (!target) return false;
+export async function deleteGalleryItem(id: string): Promise<boolean> {
+  const db = loadFallbackDatabase();
+  const init = db.gallery.length;
   db.gallery = db.gallery.filter((g) => g.id !== id);
-  addAuditLog('DELETE_GALLERY', `Deleted gallery item: ${target.title}`);
-  saveDatabase(db);
-  return true;
+  if (db.gallery.length !== init) {
+    saveFallbackDatabase(db);
+    return true;
+  }
+  return false;
 }
 
-// ---------------- ENQUIRIES ----------------
-export function getEnquiries(): Enquiry[] {
-  return loadDatabase().enquiries;
+export async function getEnquiries(): Promise<Enquiry[]> {
+  return loadFallbackDatabase().enquiries;
 }
 
-export function addEnquiry(enquiry: Omit<Enquiry, 'id' | 'createdAt'>): Enquiry {
-  const db = loadDatabase();
+export async function addEnquiry(enquiry: Omit<Enquiry, 'id' | 'createdAt'>): Promise<Enquiry> {
+  const db = loadFallbackDatabase();
   const newEnquiry: Enquiry = {
     ...enquiry,
     id: `enq-${Date.now()}`,
     createdAt: new Date().toISOString(),
   };
   db.enquiries.unshift(newEnquiry);
-  saveDatabase(db);
+  saveFallbackDatabase(db);
   return newEnquiry;
 }
 
-export function updateEnquiryStatus(
+export async function updateEnquiryStatus(
   enquiryId: string,
-  status: Enquiry['status'],
-  notes?: string
-): Enquiry | null {
-  const db = loadDatabase();
-  const index = db.enquiries.findIndex((e) => e.id === enquiryId);
-  if (index < 0) return null;
-  db.enquiries[index].status = status;
-  if (notes !== undefined) {
-    db.enquiries[index].notes = notes;
-  }
-  addAuditLog('UPDATE_ENQUIRY', `Changed enquiry ${enquiryId} status to ${status}`);
-  saveDatabase(db);
-  return db.enquiries[index];
+  status: Enquiry['status']
+): Promise<Enquiry | null> {
+  const db = loadFallbackDatabase();
+  const enq = db.enquiries.find((e) => e.id === enquiryId);
+  if (!enq) return null;
+  enq.status = status;
+  saveFallbackDatabase(db);
+  return enq;
 }
 
-export function deleteEnquiry(enquiryId: string): boolean {
-  const db = loadDatabase();
-  const target = db.enquiries.find((e) => e.id === enquiryId);
-  if (!target) return false;
+export async function deleteEnquiry(enquiryId: string): Promise<boolean> {
+  const db = loadFallbackDatabase();
+  const init = db.enquiries.length;
   db.enquiries = db.enquiries.filter((e) => e.id !== enquiryId);
-  addAuditLog('DELETE_ENQUIRY', `Deleted enquiry ${enquiryId}`);
-  saveDatabase(db);
-  return true;
-}
-
-// ---------------- ORDERS & BOOKINGS ----------------
-export const DEFAULT_CENTRAL_PICKUP: PickupLocationInfo = {
-  name: 'Radhesh & Rudresh Central Stockyard & Quarry Hub',
-  address: 'Plot 42, Marble Industrial Complex, Banjara Hills Rd 12, Hyderabad - 500034',
-  phone: '+91 98480 12345',
-  coordinates: [78.4357, 17.4156], // [lng, lat] Banjara Hills Hub
-};
-
-export function getOrders(): ProductOrder[] {
-  return loadDatabase().orders;
-}
-
-export function getOrderById(id: string): ProductOrder | null {
-  const db = loadDatabase();
-  return db.orders.find((o) => o.id === id) || null;
-}
-
-export function saveOrder(order: ProductOrder): ProductOrder {
-  const db = loadDatabase();
-  const index = db.orders.findIndex((o) => o.id === order.id);
-
-  const enrichedOrder: ProductOrder = {
-    ...order,
-    pickupLocation: order.pickupLocation || DEFAULT_CENTRAL_PICKUP,
-    deliveryCoordinates: order.deliveryCoordinates || [78.3845, 17.4483], // Default Hitec City construction site
-    statusHistory: order.statusHistory || [
-      {
-        status: order.status || 'Placed',
-        timestamp: new Date().toISOString(),
-        notes: 'Order placed by customer via online portal.',
-        updatedBy: 'Customer',
-      },
-    ],
-  };
-
-  if (index >= 0) {
-    db.orders[index] = { ...db.orders[index], ...enrichedOrder };
-  } else {
-    db.orders.unshift(enrichedOrder);
+  if (db.enquiries.length !== init) {
+    saveFallbackDatabase(db);
+    return true;
   }
-  addAuditLog('ORDER_SAVED', `Order #${order.id} for ₹${order.totalAmount} saved in database. Status: ${order.status}`);
-  saveDatabase(db);
-  return index >= 0 ? db.orders[index] : enrichedOrder;
+  return false;
 }
 
-export function updateOrderStatusAndSchedule(
-  orderId: string,
-  updates: {
-    status: OrderStatus;
-    scheduledDeliveryDate?: string;
-    scheduledDeliveryWeekday?: string;
-    scheduledDeliveryTime?: string;
-    deliveryNotes?: string;
-    updatedBy?: string;
-    trackingStep?: number;
-  }
-): ProductOrder | null {
-  const db = loadDatabase();
-  const order = db.orders.find((o) => o.id === orderId);
-  if (!order) return null;
-
-  order.status = updates.status;
-  if (updates.scheduledDeliveryDate !== undefined) {
-    order.scheduledDeliveryDate = updates.scheduledDeliveryDate;
-  }
-  if (updates.scheduledDeliveryWeekday !== undefined) {
-    order.scheduledDeliveryWeekday = updates.scheduledDeliveryWeekday;
-  }
-  if (updates.scheduledDeliveryTime !== undefined) {
-    order.scheduledDeliveryTime = updates.scheduledDeliveryTime;
-  }
-  if (updates.deliveryNotes !== undefined) {
-    order.deliveryNotes = updates.deliveryNotes;
-  }
-  if (updates.trackingStep !== undefined) {
-    order.trackingStep = updates.trackingStep;
-  } else {
-    const stepMap: Record<string, number> = {
-      Placed: 1,
-      Confirmed: 2,
-      Preparing: 3,
-      Packed: 3,
-      'Ready for Pickup': 4,
-      'Picked Up': 5,
-      'Out for Delivery': 6,
-      Dispatched: 6,
-      Delivered: 7,
-      Cancelled: 0,
-    };
-    order.trackingStep = stepMap[updates.status] ?? 1;
-  }
-
-  if (!order.statusHistory) {
-    order.statusHistory = [];
-  }
-  order.statusHistory.push({
-    status: updates.status,
-    timestamp: new Date().toISOString(),
-    notes: updates.deliveryNotes || `Status updated to ${updates.status}`,
-    updatedBy: updates.updatedBy || 'Admin',
-  });
-
-  addAuditLog(
-    'UPDATE_ORDER_STATUS',
-    `Order #${orderId} updated to ${updates.status}. Scheduled: ${order.scheduledDeliveryWeekday || ''} ${order.scheduledDeliveryDate || ''} (${order.scheduledDeliveryTime || ''})`,
-    updates.updatedBy || 'Admin'
-  );
-  saveDatabase(db);
-  return order;
+export async function getCoupons(): Promise<CouponOffer[]> {
+  return loadFallbackDatabase().coupons;
 }
 
-export function updateOrderLiveLocation(
-  orderId: string,
-  coords: { latitude: number; longitude: number; accuracy?: number; active: boolean }
-): ProductOrder | null {
-  const db = loadDatabase();
-  const order = db.orders.find((o) => o.id === orderId);
-  if (!order) return null;
-
-  order.driverLocation = {
-    latitude: coords.latitude,
-    longitude: coords.longitude,
-    accuracy: coords.accuracy,
-    updatedAt: new Date().toISOString(),
-    active: coords.active,
-  };
-
-  saveDatabase(db);
-  return order;
-}
-
-export function getBookings(): WorkerBooking[] {
-  return loadDatabase().bookings;
-}
-
-export function saveBooking(booking: WorkerBooking): WorkerBooking {
-  const db = loadDatabase();
-  const index = db.bookings.findIndex((b) => b.id === booking.id);
-  if (index >= 0) {
-    db.bookings[index] = booking;
-  } else {
-    db.bookings.unshift(booking);
-  }
-  saveDatabase(db);
-  return booking;
-}
-
-// ---------------- PAYMENTS ----------------
-export function getPayments(): PaymentRecord[] {
-  return loadDatabase().payments;
-}
-
-export function recordPayment(payment: PaymentRecord): PaymentRecord {
-  const db = loadDatabase();
-  db.payments.unshift(payment);
-
-  if (payment.referenceId) {
-    const order = db.orders.find((o) => o.id === payment.referenceId || o.paymentId === payment.referenceId);
-    if (order) {
-      order.paymentStatus = 'Paid';
-      order.paymentId = payment.razorpayPaymentId;
-      addAuditLog('ORDER_PAYMENT_CAPTURED', `Order #${order.id} marked as Paid via Razorpay (${payment.razorpayPaymentId})`);
-    }
-  }
-
-  addAuditLog('RECORD_PAYMENT', `Payment ₹${payment.amount} recorded for ${payment.customerName} (${payment.razorpayPaymentId})`);
-  saveDatabase(db);
-  return payment;
-}
-
-// ---------------- SETTINGS ----------------
-export function getSettings(): SiteSettings {
-  return loadDatabase().settings;
-}
-
-export function updateSettings(settings: Partial<SiteSettings>): SiteSettings {
-  const db = loadDatabase();
-  db.settings = { ...db.settings, ...settings };
-  addAuditLog('UPDATE_SETTINGS', 'Updated company profile and contact settings.');
-  saveDatabase(db);
-  return db.settings;
-}
-
-// ---------------- AUDIT LOGS ----------------
-export function getAuditLogs(): AuditLog[] {
-  return loadDatabase().auditLogs;
-}
-
-export function addAuditLog(action: string, details: string, user: string = 'Admin'): AuditLog {
-  const db = loadDatabase();
-  const log: AuditLog = {
-    id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    action,
-    details,
-    user,
-    timestamp: new Date().toISOString(),
-  };
-  db.auditLogs.unshift(log);
-  if (db.auditLogs.length > 200) {
-    db.auditLogs = db.auditLogs.slice(0, 200);
-  }
-  return log;
-}
-
-// ---------------- PARTNERS (WORKERS & RIDERS) ----------------
-export function getPartners(): Partner[] {
-  return loadDatabase().partners;
-}
-
-export function getPartnerById(id: string): Partner | undefined {
-  return loadDatabase().partners.find((p) => p.id === id);
-}
-
-export function getPartnerByPhone(phone: string): Partner | undefined {
-  const clean = phone.replace(/\D/g, '');
-  return loadDatabase().partners.find((p) => p.phone.replace(/\D/g, '').includes(clean));
-}
-
-export function savePartner(partner: Partner): Partner {
-  const db = loadDatabase();
-  const index = db.partners.findIndex((p) => p.id === partner.id);
-  if (index >= 0) {
-    db.partners[index] = partner;
-    addAuditLog('UPDATE_PARTNER', `Updated partner details: ${partner.name} (${partner.type})`);
-  } else {
-    db.partners.unshift(partner);
-    addAuditLog('REGISTER_PARTNER', `New partner registered: ${partner.name} (${partner.type})`);
-
-    // If it's an approved worker, also sync into workers list
-    if (partner.type === 'Worker') {
-      const workerExists = db.workers.some((w) => w.id === partner.id || w.phone === partner.phone);
-      if (!workerExists) {
-        db.workers.unshift({
-          id: partner.id,
-          name: partner.name,
-          skill: partner.skill || 'Skilled Artisan',
-          category: partner.category || 'Mason',
-          ratePerDay: partner.ratePerDay || 750,
-          ratePerHour: partner.ratePerHour || 120,
-          rating: partner.rating || 5.0,
-          reviewCount: 1,
-          experienceYears: partner.experienceYears || 5,
-          completedJobs: partner.completedJobs || 0,
-          distanceKm: 2.5,
-          isOnline: partner.isOnline,
-          isAvailableNow: partner.isOnline,
-          photo: partner.photo || '/assets/artisan_1.png',
-          serviceArea: partner.serviceArea || partner.city,
-          verified: partner.verified,
-          portfolioImages: [partner.photo || '/assets/artisan_1.png'],
-          phone: partner.phone,
-          about: partner.about || `${partner.category} partner registered on Radhesh & Rudresh network.`,
-        });
-      }
-    }
-  }
-  saveDatabase(db);
-  return partner;
-}
-
-export function updatePartnerStatus(
-  id: string,
-  status: 'Pending' | 'Approved' | 'Suspended',
-  verified?: boolean
-): Partner | null {
-  const db = loadDatabase();
-  const index = db.partners.findIndex((p) => p.id === id);
-  if (index < 0) return null;
-  db.partners[index].status = status;
-  if (verified !== undefined) {
-    db.partners[index].verified = verified;
-  }
-  const wIndex = db.workers.findIndex((w) => w.id === id || w.phone === db.partners[index].phone);
-  if (wIndex >= 0) {
-    db.workers[wIndex].verified = db.partners[index].verified;
-  }
-  addAuditLog('UPDATE_PARTNER_STATUS', `Partner ${id} status set to ${status}`);
-  saveDatabase(db);
-  return db.partners[index];
-}
-
-// ---------------- VENDORS ----------------
-export function getVendors(): Vendor[] {
-  return loadDatabase().vendors;
-}
-
-export function saveVendor(vendor: Vendor): Vendor {
-  const db = loadDatabase();
-  const index = db.vendors.findIndex((v) => v.id === vendor.id);
-  if (index >= 0) {
-    db.vendors[index] = vendor;
-    addAuditLog('UPDATE_VENDOR', `Updated vendor: ${vendor.name} (${vendor.businessName})`);
-  } else {
-    db.vendors.unshift(vendor);
-    addAuditLog('CREATE_VENDOR', `Added vendor: ${vendor.name}`);
-  }
-  saveDatabase(db);
-  return vendor;
-}
-
-export function updateVendorStatus(
-  id: string,
-  status: 'Active' | 'Pending' | 'Suspended',
-  kycStatus?: 'Verified' | 'Pending' | 'Rejected'
-): Vendor | null {
-  const db = loadDatabase();
-  const index = db.vendors.findIndex((v) => v.id === id);
-  if (index < 0) return null;
-  db.vendors[index].status = status;
-  if (kycStatus) {
-    db.vendors[index].kycStatus = kycStatus;
-  }
-  addAuditLog('UPDATE_VENDOR_STATUS', `Vendor ${id} status set to ${status} (KYC: ${kycStatus || db.vendors[index].kycStatus})`);
-  saveDatabase(db);
-  return db.vendors[index];
-}
-
-export function deleteVendor(id: string): boolean {
-  const db = loadDatabase();
-  const target = db.vendors.find((v) => v.id === id);
-  if (!target) return false;
-  db.vendors = db.vendors.filter((v) => v.id !== id);
-  addAuditLog('DELETE_VENDOR', `Deleted vendor: ${target.name}`);
-  saveDatabase(db);
-  return true;
-}
-
-// ---------------- CUSTOMERS ----------------
-export function getCustomers(): Customer[] {
-  return loadDatabase().customers;
-}
-
-export function updateCustomerStatus(id: string, status: 'Active' | 'Blocked'): Customer | null {
-  const db = loadDatabase();
-  const index = db.customers.findIndex((c) => c.id === id);
-  if (index < 0) return null;
-  db.customers[index].status = status;
-  addAuditLog('UPDATE_CUSTOMER_STATUS', `Customer ${id} status set to ${status}`);
-  saveDatabase(db);
-  return db.customers[index];
-}
-
-// ---------------- OFFERS & COUPONS ----------------
-export function getCoupons(): CouponOffer[] {
-  return loadDatabase().coupons;
-}
-
-export function saveCoupon(coupon: CouponOffer): CouponOffer {
-  const db = loadDatabase();
+export async function saveCoupon(coupon: CouponOffer): Promise<CouponOffer> {
+  const db = loadFallbackDatabase();
   const index = db.coupons.findIndex((c) => c.id === coupon.id);
   if (index >= 0) {
     db.coupons[index] = coupon;
-    addAuditLog('UPDATE_COUPON', `Updated coupon code: ${coupon.code}`);
   } else {
+    coupon.id = coupon.id || `cpn-${Date.now()}`;
     db.coupons.unshift(coupon);
-    addAuditLog('CREATE_COUPON', `Created coupon code: ${coupon.code}`);
   }
-  saveDatabase(db);
+  saveFallbackDatabase(db);
   return coupon;
 }
 
-export function deleteCoupon(id: string): boolean {
-  const db = loadDatabase();
+export async function deleteCoupon(id: string): Promise<boolean> {
+  const db = loadFallbackDatabase();
+  const init = db.coupons.length;
   db.coupons = db.coupons.filter((c) => c.id !== id);
-  addAuditLog('DELETE_COUPON', `Deleted coupon ${id}`);
-  saveDatabase(db);
-  return true;
-}
-
-// ---------------- SUPPORT TICKETS ----------------
-export function getSupportTickets(): SupportTicket[] {
-  return loadDatabase().supportTickets;
-}
-
-export function updateSupportTicketStatus(id: string, status: SupportTicket['status']): SupportTicket | null {
-  const db = loadDatabase();
-  const index = db.supportTickets.findIndex((t) => t.id === id);
-  if (index < 0) return null;
-  db.supportTickets[index].status = status;
-  addAuditLog('UPDATE_TICKET', `Ticket ${id} status set to ${status}`);
-  saveDatabase(db);
-  return db.supportTickets[index];
-}
-
-// ---------------- WITHDRAWALS & WALLETS ----------------
-export function getWithdrawals(): WithdrawalRequest[] {
-  return loadDatabase().withdrawals;
-}
-
-export function updateWithdrawalStatus(id: string, status: WithdrawalRequest['status']): WithdrawalRequest | null {
-  const db = loadDatabase();
-  const index = db.withdrawals.findIndex((w) => w.id === id);
-  if (index < 0) return null;
-  db.withdrawals[index].status = status;
-  addAuditLog('UPDATE_WITHDRAWAL', `Withdrawal ${id} status set to ${status}`);
-  saveDatabase(db);
-  return db.withdrawals[index];
-}
-
-export function updatePartnerDuty(id: string, isOnline: boolean): Partner | null {
-  const db = loadDatabase();
-  const index = db.partners.findIndex((p) => p.id === id);
-  if (index < 0) return null;
-  db.partners[index].isOnline = isOnline;
-
-  const wIndex = db.workers.findIndex((w) => w.id === id || w.phone === db.partners[index].phone);
-  if (wIndex >= 0) {
-    db.workers[wIndex].isOnline = isOnline;
-    db.workers[wIndex].isAvailableNow = isOnline;
+  if (db.coupons.length !== init) {
+    saveFallbackDatabase(db);
+    return true;
   }
-  saveDatabase(db);
-  return db.partners[index];
+  return false;
+}
+
+export async function getSupportTickets(): Promise<SupportTicket[]> {
+  return loadFallbackDatabase().supportTickets;
+}
+
+export async function updateSupportTicketStatus(
+  id: string,
+  status: SupportTicket['status']
+): Promise<SupportTicket | null> {
+  const db = loadFallbackDatabase();
+  const ticket = db.supportTickets.find((t) => t.id === id);
+  if (!ticket) return null;
+  ticket.status = status;
+  saveFallbackDatabase(db);
+  return ticket;
+}
+
+export async function getWithdrawals(): Promise<WithdrawalRequest[]> {
+  return loadFallbackDatabase().withdrawals;
+}
+
+export async function updateWithdrawalStatus(
+  id: string,
+  status: WithdrawalRequest['status']
+): Promise<WithdrawalRequest | null> {
+  const db = loadFallbackDatabase();
+  const withdrawal = db.withdrawals.find((w) => w.id === id);
+  if (!withdrawal) return null;
+  withdrawal.status = status;
+  saveFallbackDatabase(db);
+  return withdrawal;
 }

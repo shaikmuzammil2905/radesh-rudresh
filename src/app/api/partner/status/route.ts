@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { updatePartnerDuty } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function POST(req: Request) {
   try {
     const { id, isOnline } = await req.json();
@@ -12,7 +15,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const updated = updatePartnerDuty(id, isOnline);
+    const updated = await updatePartnerDuty(id, isOnline);
     if (!updated) {
       return NextResponse.json(
         { success: false, message: 'Partner not found.' },

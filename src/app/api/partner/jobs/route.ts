@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getBookings, getOrders, saveBooking, saveOrder, getPartnerById } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -9,7 +12,7 @@ export async function GET(req: Request) {
 
     if (partnerType === 'Rider') {
       // Return delivery orders requiring logistics dispatch
-      const orders = getOrders();
+      const orders = await getOrders();
       return NextResponse.json({
         success: true,
         type: 'Rider',
@@ -32,7 +35,7 @@ export async function GET(req: Request) {
     }
 
     // Default: Worker bookings
-    const bookings = getBookings();
+    const bookings = await getBookings();
     return NextResponse.json({
       success: true,
       type: 'Worker',
@@ -74,24 +77,24 @@ export async function PATCH(req: Request) {
     }
 
     if (partnerType === 'Rider') {
-      const orders = getOrders();
+      const orders = await getOrders();
       const order = orders.find((o) => o.id === jobId);
       if (!order) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
       order.status = newStatus;
-      saveOrder(order);
+      await saveOrder(order);
       return NextResponse.json({ success: true, message: `Dispatch marked as ${newStatus}` });
     }
 
     // Worker Booking
-    const bookings = getBookings();
+    const bookings = await getBookings();
     const booking = bookings.find((b) => b.id === jobId);
     if (!booking) {
       return NextResponse.json({ success: false, message: 'Booking not found' }, { status: 404 });
     }
     booking.status = newStatus;
-    saveBooking(booking);
+    await saveBooking(booking);
     return NextResponse.json({ success: true, message: `Booking marked as ${newStatus}` });
   } catch (err: any) {
     return NextResponse.json(

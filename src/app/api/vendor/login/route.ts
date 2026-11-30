@@ -6,9 +6,9 @@ export const revalidate = 0;
 
 export async function POST(req: Request) {
   try {
-    const { identifier, password } = await req.json();
+    const { identifier } = await req.json();
 
-    const vendors = getVendors();
+    const vendors = await getVendors();
     // Match by phone or email or return first active vendor
     const found = vendors.find(
       (v) =>

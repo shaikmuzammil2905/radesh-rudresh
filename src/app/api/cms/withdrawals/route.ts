@@ -6,7 +6,7 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const withdrawals = getWithdrawals();
+    const withdrawals = await getWithdrawals();
     return NextResponse.json(
       { success: true, withdrawals },
       {
@@ -23,7 +23,7 @@ export async function GET() {
 export async function PATCH(req: Request) {
   try {
     const { id, status } = await req.json();
-    const updated = updateWithdrawalStatus(id, status);
+    const updated = await updateWithdrawalStatus(id, status);
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Withdrawal not found' }, { status: 404 });
     }

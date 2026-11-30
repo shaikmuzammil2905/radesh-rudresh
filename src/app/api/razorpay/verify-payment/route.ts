@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     }
 
     // Record verified transaction in database
-    const payment = recordPayment({
+    const payment = await recordPayment({
       id: `pay-${Date.now()}`,
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,

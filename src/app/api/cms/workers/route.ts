@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
-  const workers = getWorkers();
+  const workers = await getWorkers();
   return NextResponse.json(
     { success: true, workers: workers || [] },
     {
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
       estimatedArrivalMin: Number(body.estimatedArrivalMin) || 30,
     };
 
-    const saved = saveWorker(worker);
+    const saved = await saveWorker(worker);
     try {
       revalidatePath('/');
       revalidatePath('/admin/workers');
@@ -67,7 +67,7 @@ export async function DELETE(req: Request) {
     if (!id) {
       return NextResponse.json({ success: false, message: 'Worker ID required' }, { status: 400 });
     }
-    const ok = deleteWorker(id);
+    const ok = await deleteWorker(id);
     try {
       revalidatePath('/');
       revalidatePath('/admin/workers');

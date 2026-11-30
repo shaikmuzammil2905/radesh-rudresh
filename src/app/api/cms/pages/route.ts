@@ -6,9 +6,11 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
-  const slides = getHeroSlides();
-  const categories = getCategories();
-  const settings = getSettings();
+  const [slides, categories, settings] = await Promise.all([
+    getHeroSlides(),
+    getCategories(),
+    getSettings(),
+  ]);
   return NextResponse.json(
     { success: true, slides, categories, settings },
     {
@@ -23,10 +25,10 @@ export async function PUT(req: Request) {
   try {
     const body = await req.json();
     if (body.slides) {
-      saveHeroSlides(body.slides);
+      await saveHeroSlides(body.slides);
     }
     if (body.categories) {
-      saveCategories(body.categories);
+      await saveCategories(body.categories);
     }
     
     // Revalidate storefront and home paths so public site immediately displays changes

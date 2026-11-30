@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const orderId = searchParams.get('id');
 
     if (orderId) {
-      const order = getOrderById(orderId);
+      const order = await getOrderById(orderId);
       if (!order) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
@@ -33,8 +33,8 @@ export async function GET(req: Request) {
       );
     }
 
-    const orders = getOrders();
-    const bookings = getBookings();
+    const orders = await getOrders();
+    const bookings = await getBookings();
     return NextResponse.json(
       { success: true, orders: orders || [], bookings: bookings || [] },
       {
@@ -52,14 +52,14 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (body.type === 'booking') {
-      const saved = saveBooking(body.booking);
+      const saved = await saveBooking(body.booking);
       try {
         revalidatePath('/admin/orders');
         revalidatePath('/admin/dashboard');
       } catch {}
       return NextResponse.json({ success: true, booking: saved });
     } else {
-      const saved = saveOrder(body.order);
+      const saved = await saveOrder(body.order);
       try {
         revalidatePath('/admin/orders');
         revalidatePath('/admin/dashboard');
@@ -89,7 +89,7 @@ export async function PATCH(req: Request) {
         active: body.active !== false,
       };
 
-      const updated = updateOrderLiveLocation(orderId, coords);
+      const updated = await updateOrderLiveLocation(orderId, coords);
       if (!updated) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
@@ -97,15 +97,16 @@ export async function PATCH(req: Request) {
     }
 
     // Handle status & delivery schedule update
-    const updated = updateOrderStatusAndSchedule(orderId, {
-      status: body.status,
-      scheduledDeliveryDate: body.scheduledDeliveryDate,
-      scheduledDeliveryWeekday: body.scheduledDeliveryWeekday,
-      scheduledDeliveryTime: body.scheduledDeliveryTime,
-      deliveryNotes: body.deliveryNotes,
-      updatedBy: body.updatedBy || 'Admin',
-      trackingStep: body.trackingStep,
-    });
+    const updated = await updateOrderStatusAndSchedule(
+      orderId,
+      body.status,
+      body.trackingStep || 1,
+      body.scheduledDeliveryDate,
+      body.scheduledDeliveryWeekday,
+      body.scheduledDeliveryTime,
+      body.deliveryNotes,
+      body.updatedBy || 'Super Admin'
+    );
 
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });

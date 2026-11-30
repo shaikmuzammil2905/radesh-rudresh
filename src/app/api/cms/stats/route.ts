@@ -13,15 +13,27 @@ import {
 
 export async function GET() {
   try {
-    const products = getProducts();
-    const vendors = getVendors();
-    const partners = getPartners();
-    const customers = getCustomers();
-    const orders = getOrders();
-    const bookings = getBookings();
-    const payments = getPayments();
-    const withdrawals = getWithdrawals();
-    const tickets = getSupportTickets();
+    const [
+      products,
+      vendors,
+      partners,
+      customers,
+      orders,
+      bookings,
+      payments,
+      withdrawals,
+      tickets,
+    ] = await Promise.all([
+      getProducts(),
+      getVendors(),
+      getPartners(),
+      getCustomers(),
+      getOrders(),
+      getBookings(),
+      getPayments(),
+      getWithdrawals(),
+      getSupportTickets(),
+    ]);
 
     const pendingVendors = vendors.filter((v) => v.status === 'Pending' || v.kycStatus === 'Pending');
     const pendingWorkers = partners.filter((p) => p.status === 'Pending' || !p.verified);

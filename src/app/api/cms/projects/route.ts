@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { getProjects, saveProject, deleteProject } from '@/lib/db';
 import { Project } from '@/types';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET() {
-  const projects = getProjects();
+  const projects = await getProjects();
   return NextResponse.json({ success: true, projects });
 }
 
@@ -27,7 +30,7 @@ export async function POST(req: Request) {
       featured: Boolean(body.featured),
     };
 
-    const saved = saveProject(project);
+    const saved = await saveProject(project);
     return NextResponse.json({ success: true, project: saved });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });
@@ -39,7 +42,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, message: 'Missing ID' }, { status: 400 });
-    const success = deleteProject(id);
+    const success = await deleteProject(id);
     return NextResponse.json({ success });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });

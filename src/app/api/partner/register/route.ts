@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { savePartner, getPartnerByPhone } from '@/lib/db';
 import { Partner } from '@/types';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -36,7 +39,7 @@ export async function POST(req: Request) {
     }
 
     // Check if phone already registered
-    const existing = getPartnerByPhone(phone);
+    const existing = await getPartnerByPhone(phone);
     if (existing) {
       return NextResponse.json(
         { success: false, message: 'A partner account with this phone number already exists. Please login.' },
@@ -78,7 +81,7 @@ export async function POST(req: Request) {
       maxCapacityTons: Number(maxCapacityTons) || 3.0,
     };
 
-    const saved = savePartner(newPartner);
+    const saved = await savePartner(newPartner);
 
     return NextResponse.json({
       success: true,

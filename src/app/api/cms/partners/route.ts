@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { getPartners, updatePartnerStatus, savePartner } from '@/lib/db';
+import { getPartners, updatePartnerStatus } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
   try {
-    const partners = getPartners();
+    const partners = await getPartners();
     return NextResponse.json(
       { success: true, partners: partners || [] },
       {
@@ -22,7 +22,7 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   try {
-    const { id, status, verified } = await req.json();
+    const { id, status } = await req.json();
 
     if (!id || !status) {
       return NextResponse.json(
@@ -31,7 +31,7 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = updatePartnerStatus(id, status, verified);
+    const updated = await updatePartnerStatus(id, status);
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Partner not found' }, { status: 404 });
     }

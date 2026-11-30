@@ -37,8 +37,8 @@ export async function POST(req: Request) {
       kycDocUrl: body.gstDocUrl || body.tradeDocUrl || 'https://rudra-infra.s3.ap-south-2.amazonaws.com/kyc/vendor_doc.pdf',
     };
 
-    const saved = saveVendor(newVendor);
-    addAuditLog('VENDOR_REGISTRATION', `New vendor registered: ${saved.businessName} (${saved.id})`);
+    const saved = await saveVendor(newVendor);
+    await addAuditLog('VENDOR_REGISTRATION', `New vendor registered: ${saved.businessName} (${saved.id})`);
 
     return NextResponse.json({
       success: true,

@@ -70,6 +70,7 @@ export interface Worker {
   verified: boolean;
   portfolioImages: string[];
   phone: string;
+  whatsapp?: string;
   about: string;
   estimatedArrivalMin?: number;
 }

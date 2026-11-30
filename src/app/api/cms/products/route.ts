@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
-  const products = getProducts();
+  const products = await getProducts();
   return NextResponse.json(
     { success: true, products: products || [] },
     {
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       bestSeller: Boolean(body.bestSeller),
     };
 
-    const saved = saveProduct(product);
+    const saved = await saveProduct(product);
     try {
       revalidatePath('/');
       revalidatePath('/admin/products');
@@ -69,7 +69,7 @@ export async function DELETE(req: Request) {
     if (!id) {
       return NextResponse.json({ success: false, message: 'Product ID required' }, { status: 400 });
     }
-    const ok = deleteProduct(id);
+    const ok = await deleteProduct(id);
     try {
       revalidatePath('/');
       revalidatePath('/admin/products');

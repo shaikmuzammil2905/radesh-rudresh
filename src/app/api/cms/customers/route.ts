@@ -6,7 +6,7 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const customers = getCustomers();
+    const customers = await getCustomers();
     return NextResponse.json(
       { success: true, customers: customers || [] },
       {
@@ -23,7 +23,7 @@ export async function GET() {
 export async function PATCH(req: Request) {
   try {
     const { id, status } = await req.json();
-    const updated = updateCustomerStatus(id, status);
+    const updated = await updateCustomerStatus(id, status);
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Customer not found' }, { status: 404 });
     }
