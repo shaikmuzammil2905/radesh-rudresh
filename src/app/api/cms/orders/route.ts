@@ -9,9 +9,44 @@ import {
   updateOrderStatusAndSchedule,
   updateOrderLiveLocation,
 } from '@/lib/db';
+import { OrderStatus } from '@/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+const ADMIN_TOKEN = 'radhesh-rudresh-authenticated-admin';
+
+const ALLOWED_ORDER_STATUSES: OrderStatus[] = [
+  'Placed',
+  'Order Confirmed',
+  'Confirmed',
+  'Order Processing',
+  'Preparing',
+  'Getting Packed',
+  'Packed',
+  'Ready for Pickup',
+  'Picked Up',
+  'Order Dispatched',
+  'Dispatched',
+  'In Transit',
+  'Coming Soon',
+  'Coming Tomorrow',
+  'Coming Today',
+  'Coming Today Evening',
+  'Arriving in 2 Days',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+];
+
+function isAdminRequest(req: Request): boolean {
+  const header = req.headers.get('cookie') || '';
+  return header.includes(`rr_admin_token=${ADMIN_TOKEN}`);
+}
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+};
 
 export async function GET(req: Request) {
   try {
@@ -23,25 +58,14 @@ export async function GET(req: Request) {
       if (!order) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
-      return NextResponse.json(
-        { success: true, order },
-        {
-          headers: {
-            'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-          },
-        }
-      );
+      return NextResponse.json({ success: true, order }, { headers: NO_STORE_HEADERS });
     }
 
     const orders = await getOrders();
     const bookings = await getBookings();
     return NextResponse.json(
       { success: true, orders: orders || [], bookings: bookings || [] },
-      {
-        headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-        },
-      }
+      { headers: NO_STORE_HEADERS }
     );
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });
@@ -80,6 +104,14 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: 'orderId is required' }, { status: 400 });
     }
 
+    // Only Admin can update customer order tracking status, delivery dates, or GPS
+    if (!isAdminRequest(req)) {
+      return NextResponse.json(
+        { success: false, message: 'Forbidden: Only Admin can update customer order status and tracking' },
+        { status: 403 }
+      );
+    }
+
     // Handle live GPS driver location update
     if (body.action === 'gps' || body.driverLocation) {
       const coords = body.driverLocation || {
@@ -93,10 +125,22 @@ export async function PATCH(req: Request) {
       if (!updated) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
-      return NextResponse.json({ success: true, order: updated });
+      return NextResponse.json({ success: true, order: updated }, { headers: NO_STORE_HEADERS });
     }
 
-    // Handle status & delivery schedule update
+    if (!body.status || !ALLOWED_ORDER_STATUSES.includes(body.status)) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid or unsupported order status' },
+        { status: 400 }
+      );
+    }
+
+    // If serverless container doesn't have the order yet and Admin sent orderFallback, hydrate first
+    const existing = await getOrderById(orderId);
+    if (!existing && body.orderFallback && body.orderFallback.id === orderId) {
+      await saveOrder(body.orderFallback);
+    }
+
     const updated = await updateOrderStatusAndSchedule(
       orderId,
       body.status,
@@ -117,7 +161,7 @@ export async function PATCH(req: Request) {
       revalidatePath('/admin/dashboard');
     } catch {}
 
-    return NextResponse.json({ success: true, order: updated });
+    return NextResponse.json({ success: true, order: updated }, { headers: NO_STORE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });
   }

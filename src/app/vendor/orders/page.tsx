@@ -190,21 +190,12 @@ export default function VendorOrdersPage() {
                 {ord.items}
               </div>
 
-              {/* Action Button matching screenshot */}
+              {/* Read-only notice: Customer order status is controlled by Admin */}
               <div className="flex items-center justify-end gap-2 pt-1">
-                {ord.status === 'New' ? (
-                  <button
-                    onClick={() => handleConfirmOrder(ord.id)}
-                    className="px-4 py-2 bg-gradient-to-r from-brand-600 to-pink-600 hover:from-brand-700 hover:to-pink-700 text-white font-bold rounded-xl text-xs shadow-md shadow-brand-500/20 active:scale-95 transition cursor-pointer"
-                  >
-                    Confirm Order
-                  </button>
-                ) : (
-                  <div className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Order Confirmed & Processing</span>
-                  </div>
-                )}
+                <div className="text-[11px] font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Delivery &amp; Order Status Controlled by Admin</span>
+                </div>
               </div>
             </div>
           ))

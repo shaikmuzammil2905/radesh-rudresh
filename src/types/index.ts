@@ -135,13 +135,23 @@ export interface WorkerBooking {
 
 export type OrderStatus =
   | 'Placed'
+  | 'Order Confirmed'
   | 'Confirmed'
+  | 'Order Processing'
   | 'Preparing'
+  | 'Getting Packed'
   | 'Packed'
   | 'Ready for Pickup'
   | 'Picked Up'
-  | 'Out for Delivery'
+  | 'Order Dispatched'
   | 'Dispatched'
+  | 'In Transit'
+  | 'Coming Soon'
+  | 'Coming Tomorrow'
+  | 'Coming Today'
+  | 'Coming Today Evening'
+  | 'Arriving in 2 Days'
+  | 'Out for Delivery'
   | 'Delivered'
   | 'Cancelled';
 
@@ -440,16 +450,35 @@ export interface SupportTicket {
   createdAt: string;
 }
 
+export type WithdrawalPaymentStatus =
+  | 'Pending'
+  | 'Payment Submitted'
+  | 'Payment Processing'
+  | 'Paid'
+  | 'Payment Verified'
+  | 'Approved'
+  | 'Completed'
+  | 'Failed'
+  | 'Rejected';
+
 export interface WithdrawalRequest {
   id: string;
+  vendorId?: string;
+  vendorPhone?: string;
+  vendorEmail?: string;
+  transactionId?: string;
   beneficiaryName: string;
   beneficiaryType: 'Vendor' | 'Worker';
   amount: number;
   bankName: string;
   accountNumber: string;
   ifsc: string;
-  status: 'Pending' | 'Approved' | 'Completed' | 'Rejected';
+  paymentMethod?: string;
+  screenshotUrl?: string;
+  adminNotes?: string;
+  status: WithdrawalPaymentStatus;
   requestedAt: string;
+  updatedAt?: string;
 }
 
 export type ActiveScreen = 

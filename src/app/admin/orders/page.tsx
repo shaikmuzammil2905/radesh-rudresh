@@ -47,12 +47,43 @@ const ORDER_STATUS_TABS: { label: string; value: string; badgeColor: string }[] 
 ];
 
 const TIME_SLOTS = [
+  'Morning (9:00 AM – 12:00 PM)',
+  'Afternoon (12:00 PM – 4:00 PM)',
+  'Evening (4:00 PM – 8:00 PM)',
+  'Today Evening',
   '9:00 AM – 11:00 AM',
   '11:00 AM – 1:00 PM',
   '1:00 PM – 3:00 PM',
   '3:00 PM – 5:00 PM',
   '5:00 PM – 7:00 PM',
   'Full Day (9:00 AM – 6:00 PM)',
+];
+
+const CONTROLLED_ORDER_STATUSES: OrderStatus[] = [
+  'Order Confirmed',
+  'Order Processing',
+  'Getting Packed',
+  'Packed',
+  'Order Dispatched',
+  'In Transit',
+  'Coming Soon',
+  'Coming Tomorrow',
+  'Coming Today',
+  'Coming Today Evening',
+  'Arriving in 2 Days',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+];
+
+const STATUS_MESSAGE_PRESETS = [
+  'Your order has been confirmed and is being processed.',
+  'Your order is currently being packed.',
+  'Your order has been dispatched and is on the way.',
+  'Your order is currently in transit.',
+  'Your order will arrive tomorrow.',
+  'Your order is expected to arrive today evening.',
+  'Your order has been delivered successfully.',
 ];
 
 function AdminOrdersContent() {
@@ -67,8 +98,9 @@ function AdminOrdersContent() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOrder, setSelectedOrder] = useState<ProductOrder | null>(null);
 
-  // Delivery Scheduling Modal State
+  // Delivery Scheduling & Status Update Modal State
   const [isScheduling, setIsScheduling] = useState<boolean>(false);
+  const [scheduleStatus, setScheduleStatus] = useState<OrderStatus>('Order Confirmed');
   const [scheduleDate, setScheduleDate] = useState<string>('');
   const [scheduleTimeSlot, setScheduleTimeSlot] = useState<string>(TIME_SLOTS[0]);
   const [scheduleNotes, setScheduleNotes] = useState<string>('');
@@ -175,6 +207,7 @@ function AdminOrdersContent() {
   ) => {
     setIsUpdatingStatus(true);
     try {
+      const targetOrder = orders.find((o) => o.id === orderId) || selectedOrder;
       const res = await fetch('/api/cms/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -186,6 +219,7 @@ function AdminOrdersContent() {
           scheduledDeliveryTime: scheduleDetails?.time,
           deliveryNotes: scheduleDetails?.notes,
           updatedBy: 'Super Admin',
+          orderFallback: targetOrder,
         }),
       });
 
@@ -275,17 +309,24 @@ function AdminOrdersContent() {
     }
   };
 
-  // Open Delivery Scheduling Modal
+  // Open Update Status & Delivery Calendar Modal
   const openScheduleModal = (order: ProductOrder) => {
     const today = new Date();
-    // Default to upcoming Sunday or next day
     const nextDate = new Date(today);
     nextDate.setDate(today.getDate() + 1);
     const dateStr = nextDate.toISOString().split('T')[0];
 
-    setScheduleDate(order.scheduledDeliveryDate || dateStr);
+    const initialDate =
+      order.scheduledDeliveryDate && /^\d{4}-\d{2}-\d{2}$/.test(order.scheduledDeliveryDate)
+        ? order.scheduledDeliveryDate
+        : dateStr;
+
+    setScheduleStatus(
+      CONTROLLED_ORDER_STATUSES.includes(order.status) ? order.status : 'Order Confirmed'
+    );
+    setScheduleDate(initialDate);
     setScheduleTimeSlot(order.scheduledDeliveryTime || TIME_SLOTS[0]);
-    setScheduleNotes(order.deliveryNotes || 'Careful marble slab unloading with crane lift.');
+    setScheduleNotes(order.deliveryNotes || '');
     setIsScheduling(true);
   };
 
@@ -534,31 +575,29 @@ function AdminOrdersContent() {
                       <div className="text-[10px] text-gray-400">Total Billed</div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedOrder(ord);
+                          openScheduleModal(ord);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Update Status</span>
+                      </button>
+
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedOrder(ord);
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+                        className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Details &amp; Map</span>
                       </button>
-
-                      {ord.status === 'Placed' && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedOrder(ord);
-                            openScheduleModal(ord);
-                          }}
-                          className="px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs shadow-xs transition flex items-center gap-1"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Confirm</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -937,21 +976,32 @@ function AdminOrdersContent() {
               {selectedOrder.statusHistory && selectedOrder.statusHistory.length > 0 && (
                 <div className="space-y-2 pt-2">
                   <h3 className="font-black text-gray-900 text-xs uppercase tracking-wider">
-                    Audit Log &amp; Status Transitions
+                    Complete Order Tracking History ({selectedOrder.statusHistory.length} Events)
                   </h3>
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-gray-200 space-y-2">
-                    {selectedOrder.statusHistory.map((h, i) => (
-                      <div key={i} className="flex items-start justify-between text-[11px] pb-1 border-b border-gray-100 last:border-0 last:pb-0">
-                        <div>
-                          <span className="font-bold text-gray-900">{h.status}</span>
-                          <span className="text-gray-500 ml-2">by {h.updatedBy || 'System'}</span>
-                          {h.notes && <p className="text-gray-600 text-[10.5px] italic">{h.notes}</p>}
-                        </div>
-                        <span className="text-gray-400 font-mono text-[10px]">
-                          {new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {new Date(h.timestamp).toLocaleDateString()}
-                        </span>
-                      </div>
-                    ))}
+                  <div className="bg-slate-50 rounded-2xl border border-gray-200 overflow-x-auto">
+                    <table className="w-full text-left text-[11px] min-w-[460px]">
+                      <thead className="bg-slate-100/80 text-gray-500 uppercase text-[10px] border-b border-gray-200">
+                        <tr>
+                          <th className="py-2 px-3 font-bold">Status</th>
+                          <th className="py-2 px-3 font-bold">Date &amp; Time</th>
+                          <th className="py-2 px-3 font-bold">Updated By</th>
+                          <th className="py-2 px-3 font-bold">Message</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {selectedOrder.statusHistory.map((h, i) => (
+                          <tr key={i} className="hover:bg-white/80">
+                            <td className="py-2 px-3 font-bold text-brand-700 whitespace-nowrap">{h.status}</td>
+                            <td className="py-2 px-3 font-mono text-[10px] text-gray-500 whitespace-nowrap">
+                              {new Date(h.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })},{' '}
+                              {new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </td>
+                            <td className="py-2 px-3 text-gray-700 font-semibold whitespace-nowrap">{h.updatedBy || 'Admin'}</td>
+                            <td className="py-2 px-3 text-gray-600">{h.notes || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -974,77 +1024,113 @@ function AdminOrdersContent() {
       )}
 
       {/* ========================================================= */}
-      {/* DELIVERY SCHEDULING MODAL (Date, Auto-Weekday, Time Slot) */}
+      {/* UPDATE ORDER STATUS & DELIVERY CALENDAR MODAL             */}
       {/* ========================================================= */}
       {isScheduling && selectedOrder && (
-        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-5">
-            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2.5 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-brand-500" />
-                <h3 className="font-black text-sm text-gray-900">Schedule Delivery &amp; Confirm Order</h3>
+                <div>
+                  <h3 className="font-black text-sm text-gray-900">Update Order Status &amp; Delivery</h3>
+                  <p className="text-[10.5px] text-gray-500 font-mono">Order #{selectedOrder.id}</p>
+                </div>
               </div>
               <button
                 onClick={() => setIsScheduling(false)}
-                className="p-1 rounded-lg text-gray-400 hover:text-gray-700"
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-4 text-xs">
-              {/* Date Picker */}
+            <div className="space-y-3.5 text-xs">
+              {/* Controlled Order Status Selector */}
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Select Delivery Date</label>
-                <input
-                  type="date"
-                  min={new Date().toISOString().split('T')[0]}
-                  value={scheduleDate}
-                  onChange={(e) => setScheduleDate(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-bold focus:bg-white focus:outline-hidden focus:border-brand-500"
-                />
-              </div>
-
-              {/* Auto-Calculated Weekday Badge */}
-              {calculatedWeekday && (
-                <div className="p-3 bg-brand-50/60 rounded-xl border border-brand-100 flex items-center justify-between">
-                  <span className="text-gray-600 font-semibold text-[11.5px]">Calculated Weekday:</span>
-                  <span className="font-black text-brand-600 text-xs px-2.5 py-0.5 bg-white rounded-lg border border-brand-200 shadow-2xs">
-                    {calculatedWeekday}
-                  </span>
-                </div>
-              )}
-
-              {/* Time Slot Selector */}
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">Select Time Slot</label>
+                <label className="block font-bold text-gray-700 mb-1">Current Order Status *</label>
                 <select
-                  value={scheduleTimeSlot}
-                  onChange={(e) => setScheduleTimeSlot(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-semibold focus:bg-white focus:outline-hidden focus:border-brand-500"
+                  value={scheduleStatus}
+                  onChange={(e) => setScheduleStatus(e.target.value as OrderStatus)}
+                  className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-bold focus:bg-white focus:outline-hidden focus:border-brand-500"
                 >
-                  {TIME_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
+                  {CONTROLLED_ORDER_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Delivery Notes */}
+              {/* Delivery / Arrival Date Picker */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Expected Delivery Date *</label>
+                  <input
+                    type="date"
+                    value={scheduleDate}
+                    onChange={(e) => setScheduleDate(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-bold focus:bg-white focus:outline-hidden focus:border-brand-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Expected Time / Period</label>
+                  <select
+                    value={scheduleTimeSlot}
+                    onChange={(e) => setScheduleTimeSlot(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 font-semibold focus:bg-white focus:outline-hidden focus:border-brand-500"
+                  >
+                    {TIME_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Readable Date Preview */}
+              {scheduleDate && (
+                <div className="p-2.5 bg-brand-50/60 rounded-xl border border-brand-100 flex items-center justify-between">
+                  <span className="text-gray-600 font-semibold text-[11px]">Customer Sees Expected Delivery:</span>
+                  <span className="font-black text-brand-700 text-xs px-2.5 py-0.5 bg-white rounded-lg border border-brand-200">
+                    {calculatedWeekday ? `${calculatedWeekday}, ` : ''}
+                    {new Date(scheduleDate + 'T00:00:00').toLocaleDateString('en-GB', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              )}
+
+              {/* Customer-Facing Status Message */}
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Dispatch / Site Unloading Notes</label>
+                <label className="block font-bold text-gray-700 mb-1">Customer-Facing Status Message</label>
                 <textarea
                   rows={2}
                   value={scheduleNotes}
                   onChange={(e) => setScheduleNotes(e.target.value)}
-                  placeholder="e.g. Crane crane required, unloading at basement level 2..."
+                  placeholder="e.g. Your order is expected to arrive today evening."
                   className="w-full p-2.5 bg-slate-50 border border-gray-200 rounded-xl text-gray-900 focus:bg-white focus:outline-hidden focus:border-brand-500 resize-none font-medium"
                 />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {STATUS_MESSAGE_PRESETS.slice(0, 4).map((preset, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setScheduleNotes(preset)}
+                      className="text-[10px] px-2 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-600 hover:text-brand-700 font-semibold transition cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Confirm & Save Button */}
+            {/* Save Status & Publish to Customer */}
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
@@ -1057,18 +1143,25 @@ function AdminOrdersContent() {
               <button
                 type="button"
                 disabled={isUpdatingStatus || !scheduleDate}
-                onClick={() =>
-                  handleUpdateOrderStatus(selectedOrder.id, 'Confirmed', {
-                    date: scheduleDate,
+                onClick={() => {
+                  const formattedDate = scheduleDate
+                    ? new Date(scheduleDate + 'T00:00:00').toLocaleDateString('en-GB', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                    : undefined;
+                  handleUpdateOrderStatus(selectedOrder.id, scheduleStatus, {
+                    date: formattedDate || scheduleDate,
                     weekday: calculatedWeekday,
                     time: scheduleTimeSlot,
-                    notes: scheduleNotes,
-                  })
-                }
+                    notes: scheduleNotes || `Order status updated to ${scheduleStatus}.`,
+                  });
+                }}
                 className="flex-1 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-black text-xs transition shadow-md shadow-brand-500/20 disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                <span>Confirm &amp; Schedule</span>
+                <span>{isUpdatingStatus ? 'Saving...' : 'Save Status Update'}</span>
               </button>
             </div>
           </div>

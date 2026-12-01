@@ -149,6 +149,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const interval = setInterval(refreshProducts, 4000);
     return () => clearInterval(interval);
   }, [refreshProducts]);
+
+  // Sync customer orders from backend so Admin status & tracking updates appear immediately
+  const refreshOrders = useCallback(async () => {
+    try {
+      const res = await fetch('/api/cms/orders', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.orders) && data.orders.length > 0) {
+          setOrders(data.orders);
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    refreshOrders();
+    const interval = setInterval(refreshOrders, 6000);
+    return () => clearInterval(interval);
+  }, [refreshOrders]);
   
   // Cart
   const [cart, setCart] = useState<CartItem[]>([
@@ -277,12 +296,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addOrder = (orderData: Omit<ProductOrder, 'id' | 'createdAt' | 'status' | 'trackingStep'>) => {
     const newId = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
+    const isPaid = orderData.paymentStatus === 'Paid';
+    const etaDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const formattedEta = etaDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const weekdayEta = etaDate.toLocaleDateString('en-US', { weekday: 'long' });
+
     const newOrder: ProductOrder = {
       ...orderData,
       id: newId,
       createdAt: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-      status: 'Placed',
-      trackingStep: 1,
+      status: isPaid ? 'Order Confirmed' : 'Placed',
+      trackingStep: isPaid ? 2 : 1,
+      scheduledDeliveryDate: orderData.scheduledDeliveryDate || formattedEta,
+      scheduledDeliveryWeekday: orderData.scheduledDeliveryWeekday || weekdayEta,
+      scheduledDeliveryTime: orderData.scheduledDeliveryTime || 'Morning (9:00 AM – 12:00 PM)',
+      estimatedDelivery: orderData.estimatedDelivery && orderData.estimatedDelivery !== 'Scheduled Dispatch'
+        ? orderData.estimatedDelivery
+        : formattedEta,
+      deliveryNotes: isPaid
+        ? 'Payment completed and order confirmed. Preparing your marble slabs.'
+        : 'Order placed via Cash on Delivery.',
       pickupLocation: orderData.pickupLocation || {
         name: 'Radhesh & Rudresh Central Stockyard & Quarry Hub',
         address: 'Plot 42, Marble Industrial Complex, Banjara Hills Rd 12, Hyderabad - 500034',
@@ -292,10 +325,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deliveryCoordinates: orderData.deliveryCoordinates || [78.3845, 17.4483],
       statusHistory: [
         {
-          status: 'Placed',
+          status: isPaid ? 'Order Confirmed' : 'Placed',
           timestamp: new Date().toISOString(),
-          notes: 'Customer placed marble order via checkout.',
-          updatedBy: 'Customer',
+          notes: isPaid
+            ? 'Payment completed and order confirmed.'
+            : 'Customer placed marble order via checkout.',
+          updatedBy: isPaid ? 'Razorpay Checkout' : 'Customer',
         },
       ],
     };

@@ -1210,7 +1210,8 @@ export async function getOrders(): Promise<ProductOrder[]> {
       console.warn('PostgreSQL getOrders error, falling back:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().orders;
+  const fallbackDb = await loadFallbackDatabaseAsync();
+  return fallbackDb.orders;
 }
 
 export async function getOrderById(id: string): Promise<ProductOrder | null> {
@@ -1226,7 +1227,7 @@ export async function getOrderById(id: string): Promise<ProductOrder | null> {
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   return db.orders.find((o) => o.id === id) || null;
 }
 
@@ -1316,7 +1317,7 @@ export async function saveOrder(order: ProductOrder): Promise<ProductOrder> {
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.orders.findIndex((o) => o.id === order.id);
   order.pickupLocation = pickup;
   order.deliveryCoordinates = deliveryCoords;
@@ -1327,7 +1328,7 @@ export async function saveOrder(order: ProductOrder): Promise<ProductOrder> {
     order.id = order.id || `ORD-${Date.now()}`;
     db.orders.unshift(order);
   }
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return order;
 }
 
@@ -1341,6 +1342,9 @@ export async function updateOrderStatusAndSchedule(
   deliveryNotes?: string,
   updatedBy: string = 'Super Admin'
 ): Promise<ProductOrder | null> {
+  const nowIso = new Date().toISOString();
+  const noteText = deliveryNotes || `Status updated to ${status}`;
+
   if (isPostgresConfigured()) {
     try {
       await query(
@@ -1367,7 +1371,7 @@ export async function updateOrderStatusAndSchedule(
       await query(
         `INSERT INTO order_status_history (order_id, status, notes, updated_by)
          VALUES ($1, $2, $3, $4)`,
-        [orderId, status, deliveryNotes || `Status updated to ${status}`, updatedBy]
+        [orderId, status, noteText, updatedBy]
       );
 
       return await getOrderById(orderId);
@@ -1376,7 +1380,7 @@ export async function updateOrderStatusAndSchedule(
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.orders.findIndex((o) => o.id === orderId);
   if (index === -1) return null;
 
@@ -1386,14 +1390,24 @@ export async function updateOrderStatusAndSchedule(
   if (scheduledDeliveryDate) order.scheduledDeliveryDate = scheduledDeliveryDate;
   if (scheduledDeliveryWeekday) order.scheduledDeliveryWeekday = scheduledDeliveryWeekday;
   if (scheduledDeliveryTime) order.scheduledDeliveryTime = scheduledDeliveryTime;
-  if (deliveryNotes) order.deliveryNotes = deliveryNotes;
+  if (deliveryNotes !== undefined) order.deliveryNotes = deliveryNotes;
 
   if (order.scheduledDeliveryDate) {
-    order.estimatedDelivery = `${order.scheduledDeliveryWeekday ? order.scheduledDeliveryWeekday + ', ' : ''}${order.scheduledDeliveryDate} (${order.scheduledDeliveryTime || 'General Slot'})`;
+    order.estimatedDelivery = `${order.scheduledDeliveryWeekday ? order.scheduledDeliveryWeekday + ', ' : ''}${order.scheduledDeliveryDate}${order.scheduledDeliveryTime ? ' (' + order.scheduledDeliveryTime + ')' : ''}`;
   }
 
+  // Append to tracking history — never overwrite previous events
+  const history = Array.isArray(order.statusHistory) ? [...order.statusHistory] : [];
+  history.push({
+    status,
+    timestamp: nowIso,
+    notes: noteText,
+    updatedBy,
+  });
+  order.statusHistory = history;
+
   db.orders[index] = order;
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return order;
 }
 
@@ -1416,12 +1430,12 @@ export async function updateOrderLiveLocation(
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.orders.findIndex((o) => o.id === orderId);
   if (index === -1) return null;
 
   db.orders[index].driverLocation = location;
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return db.orders[index];
 }
 
@@ -2174,17 +2188,38 @@ export async function updateSupportTicketStatus(
 }
 
 export async function getWithdrawals(): Promise<WithdrawalRequest[]> {
-  return loadFallbackDatabase().withdrawals;
+  const db = await loadFallbackDatabaseAsync();
+  return db.withdrawals || [];
+}
+
+export async function saveWithdrawal(withdrawal: WithdrawalRequest): Promise<WithdrawalRequest> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.withdrawals)) {
+    db.withdrawals = [];
+  }
+  const index = db.withdrawals.findIndex((w) => w.id === withdrawal.id);
+  if (index >= 0) {
+    db.withdrawals[index] = withdrawal;
+  } else {
+    db.withdrawals.unshift(withdrawal);
+  }
+  await saveFallbackDatabaseAsync(db);
+  return withdrawal;
 }
 
 export async function updateWithdrawalStatus(
   id: string,
-  status: WithdrawalRequest['status']
+  status: WithdrawalRequest['status'],
+  updates?: Partial<WithdrawalRequest>
 ): Promise<WithdrawalRequest | null> {
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const withdrawal = db.withdrawals.find((w) => w.id === id);
   if (!withdrawal) return null;
   withdrawal.status = status;
-  saveFallbackDatabase(db);
+  if (updates?.screenshotUrl !== undefined) withdrawal.screenshotUrl = updates.screenshotUrl;
+  if (updates?.adminNotes !== undefined) withdrawal.adminNotes = updates.adminNotes;
+  if (updates?.transactionId !== undefined) withdrawal.transactionId = updates.transactionId;
+  withdrawal.updatedAt = new Date().toISOString();
+  await saveFallbackDatabaseAsync(db);
   return withdrawal;
 }

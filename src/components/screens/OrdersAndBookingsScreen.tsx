@@ -60,30 +60,63 @@ export const OrdersAndBookingsScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [selectedOrder?.id]);
 
-  const getStepCompleted = (stepStatus: OrderStatus, currentStatus: OrderStatus) => {
-    const statusOrder: OrderStatus[] = [
-      'Placed',
-      'Confirmed',
-      'Preparing',
-      'Ready for Pickup',
-      'Picked Up',
-      'Out for Delivery',
-      'Delivered',
-    ];
-    const normalized = currentStatus === 'Packed' ? 'Preparing' : currentStatus === 'Dispatched' ? 'Out for Delivery' : currentStatus;
-    const currentIndex = statusOrder.indexOf(normalized as OrderStatus);
-    const stepIndex = statusOrder.indexOf(stepStatus);
-    return stepIndex <= currentIndex;
+  const getStatusRank = (status: OrderStatus): number => {
+    switch (status) {
+      case 'Placed':
+        return 0;
+      case 'Order Confirmed':
+      case 'Confirmed':
+        return 1;
+      case 'Order Processing':
+      case 'Preparing':
+        return 2;
+      case 'Getting Packed':
+      case 'Packed':
+      case 'Ready for Pickup':
+        return 3;
+      case 'Order Dispatched':
+      case 'Dispatched':
+      case 'Picked Up':
+        return 4;
+      case 'In Transit':
+      case 'Coming Soon':
+      case 'Arriving in 2 Days':
+        return 5;
+      case 'Coming Tomorrow':
+      case 'Coming Today':
+      case 'Coming Today Evening':
+      case 'Out for Delivery':
+        return 6;
+      case 'Delivered':
+        return 7;
+      case 'Cancelled':
+        return -1;
+      default:
+        return 1;
+    }
   };
 
   const getOrderStatusBadge = (status: OrderStatus) => {
     switch (status) {
       case 'Delivered':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'Order Dispatched':
       case 'Dispatched':
+      case 'In Transit':
+      case 'Out for Delivery':
+      case 'Coming Today':
+      case 'Coming Today Evening':
         return 'bg-blue-50 text-blue-700 border-blue-200';
-      case 'Packed':
+      case 'Coming Tomorrow':
+      case 'Coming Soon':
+      case 'Arriving in 2 Days':
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      case 'Order Confirmed':
       case 'Confirmed':
+      case 'Order Processing':
+      case 'Preparing':
+      case 'Getting Packed':
+      case 'Packed':
         return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'Cancelled':
         return 'bg-red-50 text-red-700 border-red-200';
@@ -167,8 +200,8 @@ export const OrdersAndBookingsScreen: React.FC = () => {
                     onClick={() => setSelectedOrder(order)}
                     className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-2xs hover:shadow-xs transition-all cursor-pointer group active:scale-98"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
                           <img
                             src={firstItem?.product.image || '/assets/prod_italian_white.png'}
@@ -177,33 +210,63 @@ export const OrdersAndBookingsScreen: React.FC = () => {
                           />
                         </div>
 
-                        <div>
-                          <h4 className="font-bold text-xs text-gray-900 group-hover:text-brand-500 transition-colors">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-mono font-bold text-gray-400">#{order.id} &bull; {order.createdAt}</div>
+                          <h4 className="font-bold text-xs text-gray-900 group-hover:text-brand-500 transition-colors truncate">
                             {firstItem?.product.name || 'Marble Order'}
                             {order.items.length > 1 && ` + ${order.items.length - 1} more`}
                           </h4>
 
                           <div className="text-xs font-black text-gray-800 mt-0.5">
-                            ₹{order.totalAmount.toLocaleString()}{' '}
+                            ₹{order.totalAmount.toLocaleString('en-IN')}{' '}
                             <span className="text-[10px] text-gray-500 font-normal">
                               ({firstItem?.areaSqFt} Sq.ft)
                             </span>
                           </div>
 
-                          <div className="mt-1">
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span
                               className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${getOrderStatusBadge(
                                 order.status
                               )}`}
                             >
-                              {order.status === 'Dispatched' ? 'In Transit' : order.status}
+                              {order.status}
                             </span>
+                            {order.paymentStatus && (
+                              <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {order.paymentStatus}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
 
-                      <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-brand-500 group-hover:translate-x-0.5 transition-all" />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedOrder(order);
+                        }}
+                        className="shrink-0 px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-[11px] shadow-xs transition cursor-pointer flex items-center gap-1"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>Track Order</span>
+                      </button>
                     </div>
+
+                    {(order.scheduledDeliveryDate || order.deliveryNotes) && (
+                      <div className="mt-2.5 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                        {order.scheduledDeliveryDate && (
+                          <span className="text-brand-700 font-bold flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-brand-500" />
+                            Expected: {order.scheduledDeliveryDate}
+                          </span>
+                        )}
+                        {order.deliveryNotes && (
+                          <span className="text-gray-500 truncate max-w-full">{order.deliveryNotes}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -351,74 +414,123 @@ export const OrdersAndBookingsScreen: React.FC = () => {
               />
             </div>
 
-            {/* 7-Step Visual Timeline */}
-            <div className="py-2">
-              <h4 className="font-black text-xs text-gray-900 mb-3 uppercase tracking-wider">
-                Order Status Workflow
-              </h4>
-              <div className="space-y-3.5 relative pl-6 before:content-[''] before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {[
-                  {
-                    step: 'Placed',
-                    title: '1. Order Placed',
-                    desc: 'Order received and logged in central quarry queue.',
-                  },
-                  {
-                    step: 'Confirmed',
-                    title: '2. Order Confirmed',
-                    desc: selectedOrder.scheduledDeliveryDate
-                      ? `Scheduled for ${selectedOrder.scheduledDeliveryWeekday}, ${selectedOrder.scheduledDeliveryDate} (${selectedOrder.scheduledDeliveryTime})`
-                      : 'Confirmed by admin team. Awaiting schedule.',
-                  },
-                  {
-                    step: 'Preparing',
-                    title: '3. Preparing & Processing',
-                    desc: 'Marble slabs selected, edge-cut, and secured on transport pallets.',
-                  },
-                  {
-                    step: 'Ready for Pickup',
-                    title: '4. Ready for Pickup',
-                    desc: 'Staged at quarry bay ready for fleet dispatch.',
-                  },
-                  {
-                    step: 'Picked Up',
-                    title: '5. Picked Up',
-                    desc: 'Loaded onto crane transport vehicle by Radhesh & Rudresh crew.',
-                  },
-                  {
-                    step: 'Out for Delivery',
-                    title: '6. Out for Delivery',
-                    desc: 'Vehicle in transit to customer site with live GPS broadcast.',
-                  },
-                  {
-                    step: 'Delivered',
-                    title: '7. Delivered Successfully',
-                    desc: 'Unloaded and verified by customer at site.',
-                  },
-                ].map((item, i) => {
-                  const isDone = getStepCompleted(item.step as OrderStatus, selectedOrder.status);
-                  const isCurrent =
-                    selectedOrder.status === item.step ||
-                    (selectedOrder.status === 'Packed' && item.step === 'Preparing') ||
-                    (selectedOrder.status === 'Dispatched' && item.step === 'Out for Delivery');
-
-                  return (
-                    <div key={i} className="relative">
-                      <span
-                        className={`absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full border-2 transition-all ${
-                          isDone
-                            ? 'bg-brand-500 border-white ring-2 ring-brand-300'
-                            : 'bg-white border-gray-300'
-                        } ${isCurrent ? 'ring-3 ring-brand-500 scale-110' : ''}`}
-                      />
-                      <div className={`text-xs ${isCurrent ? 'font-black text-brand-600' : isDone ? 'font-bold text-gray-900' : 'text-gray-400'}`}>
-                        {item.title}
-                      </div>
-                      <div className="text-[10.5px] text-gray-500">{item.desc}</div>
-                    </div>
-                  );
-                })}
+            {/* Dynamic Flipkart-Style Order Tracking Timeline */}
+            <div className="py-2 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-black text-xs text-gray-900 uppercase tracking-wider">
+                  Order Tracking Timeline
+                </h4>
+                <span className="text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
+                  {selectedOrder.status}
+                </span>
               </div>
+
+              {selectedOrder.status === 'Cancelled' ? (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>This order was cancelled. {selectedOrder.deliveryNotes || ''}</span>
+                </div>
+              ) : (
+                <div className="space-y-3.5 relative pl-6 before:content-[''] before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                  {[
+                    {
+                      rank: 1,
+                      title: 'Order Confirmed',
+                      desc: 'Payment completed and order confirmed.',
+                    },
+                    {
+                      rank: 2,
+                      title: 'Order Processing',
+                      desc: 'Your order is being processed by our stone specialists.',
+                    },
+                    {
+                      rank: 3,
+                      title: 'Getting Packed',
+                      desc: 'Marble slabs are being cut, inspected, and packed securely.',
+                    },
+                    {
+                      rank: 4,
+                      title: 'Order Dispatched',
+                      desc: 'Your order has been dispatched from our warehouse.',
+                    },
+                    {
+                      rank: 5,
+                      title: 'In Transit',
+                      desc: 'Your order is currently in transit toward your delivery site.',
+                    },
+                    {
+                      rank: 6,
+                      title:
+                        getStatusRank(selectedOrder.status) === 6
+                          ? selectedOrder.status
+                          : 'Expected Arrival',
+                      desc: selectedOrder.scheduledDeliveryDate
+                        ? `Expected delivery: ${selectedOrder.scheduledDeliveryDate}${selectedOrder.scheduledDeliveryTime ? ' (' + selectedOrder.scheduledDeliveryTime + ')' : ''}`
+                        : 'Scheduled for upcoming site arrival.',
+                    },
+                    {
+                      rank: 7,
+                      title: 'Delivered',
+                      desc: 'Your order has been delivered successfully.',
+                    },
+                  ].map((item, i) => {
+                    const currentRank = getStatusRank(selectedOrder.status);
+                    const isDone = currentRank >= item.rank;
+                    const isCurrent = currentRank === item.rank;
+
+                    return (
+                      <div key={i} className="relative">
+                        <span
+                          className={`absolute -left-6 top-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[9px] font-black transition-all ${
+                            isDone
+                              ? 'bg-emerald-500 border-white text-white ring-2 ring-emerald-200'
+                              : 'bg-white border-gray-300 text-gray-400'
+                          } ${isCurrent ? 'bg-brand-500 ring-3 ring-brand-200 scale-110' : ''}`}
+                        >
+                          {isDone ? '✓' : ''}
+                        </span>
+                        <div
+                          className={`text-xs ${
+                            isCurrent
+                              ? 'font-black text-brand-600'
+                              : isDone
+                              ? 'font-bold text-gray-900'
+                              : 'font-medium text-gray-400'
+                          }`}
+                        >
+                          {item.title}
+                        </div>
+                        <div className="text-[10.5px] text-gray-500">
+                          {isCurrent && selectedOrder.deliveryNotes ? selectedOrder.deliveryNotes : item.desc}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Preserved Admin Tracking History */}
+              {selectedOrder.statusHistory && selectedOrder.statusHistory.length > 0 && (
+                <div className="pt-2">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 mb-1.5">
+                    Latest Updates &amp; History
+                  </div>
+                  <div className="bg-slate-50 rounded-2xl border border-gray-200 divide-y divide-gray-100 max-h-40 overflow-y-auto">
+                    {[...selectedOrder.statusHistory].reverse().map((ev, idx) => (
+                      <div key={idx} className="p-2.5 text-[11px] flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-gray-900">{ev.status}</span>
+                          {ev.notes && <p className="text-[10px] text-gray-600 mt-0.5">{ev.notes}</p>}
+                        </div>
+                        <span className="text-[9.5px] font-mono text-gray-400 shrink-0">
+                          {new Date(ev.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })},{' '}
+                          {new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Pickup & Delivery Addresses */}
