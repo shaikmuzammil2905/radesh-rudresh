@@ -94,7 +94,7 @@ export const HOME_CATEGORIES: HomeCategoryCard[] = [
   }
 ];
 
-export const INITIAL_PRODUCTS: Product[] = [
+export const INITIAL_PRODUCTS: Product[] = ([
   {
     id: 'prod-1',
     name: 'Italian White Marble',
@@ -422,7 +422,12 @@ export const INITIAL_PRODUCTS: Product[] = [
       '/assets/cat_quartz.png'
     ]
   }
-];
+] as Product[]).map((p) => ({
+  ...p,
+  published: true,
+  approvalStatus: 'Published' as const,
+  adminFinalPrice: p.pricePerSqFt,
+}));
 
 export const INITIAL_WORKERS: Worker[] = [
   {

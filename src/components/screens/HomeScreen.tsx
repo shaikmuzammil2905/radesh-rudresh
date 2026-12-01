@@ -62,7 +62,7 @@ export const HomeScreen: React.FC = () => {
   useEffect(() => {
     if (products && products.length > 0) {
       const active = products.filter(
-        (p: Product) => p.published === true && p.approvalStatus === 'Published'
+        (p: Product) => p.published === true && (p.approvalStatus === 'Published' || p.approvalStatus === 'Approved')
       );
       if (active.length > 0) {
         const sorted = [...active].sort((a, b) => {

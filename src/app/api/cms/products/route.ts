@@ -28,7 +28,7 @@ function isAdminRequest(req: Request): boolean {
 }
 
 function isPubliclyPublished(p: Product): boolean {
-  return p.published === true && p.approvalStatus === 'Published';
+  return p.published === true && (p.approvalStatus === 'Published' || p.approvalStatus === 'Approved');
 }
 
 function sanitizeForPublic(p: Product): Product {

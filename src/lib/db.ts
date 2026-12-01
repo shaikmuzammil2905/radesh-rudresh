@@ -761,7 +761,11 @@ export async function getProducts(): Promise<Product[]> {
     }
   }
   const fallbackDb = await loadFallbackDatabaseAsync();
-  return fallbackDb.products.map((p) => {
+  const sourceProducts =
+    Array.isArray(fallbackDb.products) && fallbackDb.products.length > 0
+      ? fallbackDb.products
+      : INITIAL_PRODUCTS;
+  return sourceProducts.map((p) => {
     if (!p.vendorId && p.published === undefined && p.approvalStatus === undefined) {
       return {
         ...p,
