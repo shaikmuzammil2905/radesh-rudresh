@@ -73,6 +73,26 @@ export function isS3Configured(): boolean {
   return Boolean(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY && bucketName);
 }
 
+export async function getObjectFromS3(key: string): Promise<{ buffer: Buffer; contentType: string } | null> {
+  if (!isS3Configured()) return null;
+  try {
+    const command = new GetObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    });
+    const res = await s3Client.send(command);
+    const bytes = await res.Body?.transformToByteArray();
+    if (!bytes) return null;
+    return {
+      buffer: Buffer.from(bytes),
+      contentType: res.ContentType || 'image/png',
+    };
+  } catch (error) {
+    console.warn(`Failed to read S3 object (${key}):`, (error as any)?.message);
+    return null;
+  }
+}
+
 export async function getJsonFromS3<T>(key: string): Promise<T | null> {
   if (!isS3Configured()) return null;
   try {

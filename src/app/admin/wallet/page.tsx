@@ -35,10 +35,20 @@ const PAYMENT_STATUSES: WithdrawalPaymentStatus[] = [
   'Rejected',
 ];
 
+const resolveScreenshotSrc = (url?: string) => {
+  if (!url) return '';
+  if (url.startsWith('data:') || url.startsWith('/api/upload')) return url;
+  if (url.includes('amazonaws.com/')) {
+    return `/api/upload?url=${encodeURIComponent(url)}`;
+  }
+  return url;
+};
+
 export default function WalletAdminPage() {
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTx, setSelectedTx] = useState<WithdrawalRequest | null>(null);
+  const [previewScreenshotUrl, setPreviewScreenshotUrl] = useState<string | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
 
   const loadWithdrawals = async () => {
@@ -193,9 +203,9 @@ export default function WalletAdminPage() {
 
                     {w.screenshotUrl && (
                       <img
-                        src={w.screenshotUrl}
+                        src={resolveScreenshotSrc(w.screenshotUrl)}
                         alt="Screenshot"
-                        onClick={() => setSelectedTx(w)}
+                        onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(w.screenshotUrl))}
                         className="w-11 h-11 rounded-xl object-cover border border-gray-200 shrink-0 cursor-pointer"
                       />
                     )}
@@ -268,9 +278,9 @@ export default function WalletAdminPage() {
                     <td className="py-3">
                       {w.screenshotUrl ? (
                         <img
-                          src={w.screenshotUrl}
+                          src={resolveScreenshotSrc(w.screenshotUrl)}
                           alt="Screenshot"
-                          onClick={() => setSelectedTx(w)}
+                          onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(w.screenshotUrl))}
                           className="w-9 h-9 rounded-lg object-cover border border-gray-200 cursor-pointer hover:scale-105 transition"
                         />
                       ) : (
@@ -410,23 +420,23 @@ export default function WalletAdminPage() {
                     <ImageIcon className="w-3.5 h-3.5" /> Payment Screenshot
                   </span>
                   {selectedTx.screenshotUrl && (
-                    <a
-                      href={selectedTx.screenshotUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[11px] font-bold text-brand-600 flex items-center gap-1 hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(selectedTx.screenshotUrl))}
+                      className="text-[11px] font-bold text-brand-600 flex items-center gap-1 hover:underline cursor-pointer"
                     >
                       <span>View Screenshot</span>
                       <ExternalLink className="w-3 h-3" />
-                    </a>
+                    </button>
                   )}
                 </div>
 
                 {selectedTx.screenshotUrl ? (
                   <img
-                    src={selectedTx.screenshotUrl}
+                    src={resolveScreenshotSrc(selectedTx.screenshotUrl)}
                     alt="Vendor Payment Screenshot"
-                    className="w-full max-h-64 object-contain rounded-xl border border-gray-200 bg-slate-50"
+                    onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(selectedTx.screenshotUrl))}
+                    className="w-full max-h-64 object-contain rounded-xl border border-gray-200 bg-slate-50 cursor-pointer hover:opacity-95"
                   />
                 ) : (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
@@ -442,6 +452,35 @@ export default function WalletAdminPage() {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Screenshot Lightbox Popup */}
+      {previewScreenshotUrl && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewScreenshotUrl(null)}
+        >
+          <div
+            className="relative max-w-2xl w-full bg-white rounded-2xl p-3 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-black text-gray-900">Payment Screenshot Preview</span>
+              <button
+                type="button"
+                onClick={() => setPreviewScreenshotUrl(null)}
+                className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={previewScreenshotUrl}
+              alt="Full Payment Screenshot"
+              className="w-full max-h-[75vh] object-contain rounded-xl bg-slate-50"
+            />
           </div>
         </div>
       )}

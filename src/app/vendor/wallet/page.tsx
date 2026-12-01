@@ -22,6 +22,15 @@ import {
 } from 'lucide-react';
 import { WithdrawalRequest } from '@/types';
 
+const resolveScreenshotSrc = (url?: string) => {
+  if (!url) return '';
+  if (url.startsWith('data:') || url.startsWith('/api/upload')) return url;
+  if (url.includes('amazonaws.com/')) {
+    return `/api/upload?url=${encodeURIComponent(url)}`;
+  }
+  return url;
+};
+
 export default function VendorWalletPage() {
   const [vendorSession, setVendorSession] = useState<{
     id: string;
@@ -50,6 +59,7 @@ export default function VendorWalletPage() {
   const [paymentRequests, setPaymentRequests] = useState<WithdrawalRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState<WithdrawalRequest | null>(null);
+  const [previewScreenshotUrl, setPreviewScreenshotUrl] = useState<string | null>(null);
 
   const [availableBalance, setAvailableBalance] = useState(475200);
   const [pendingSettlements] = useState(128500);
@@ -332,9 +342,9 @@ export default function VendorWalletPage() {
                 <div className="flex items-start gap-3 min-w-0">
                   {req.screenshotUrl ? (
                     <img
-                      src={req.screenshotUrl}
+                      src={resolveScreenshotSrc(req.screenshotUrl)}
                       alt="Payment Screenshot"
-                      onClick={() => setSelectedRequest(req)}
+                      onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(req.screenshotUrl))}
                       className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 cursor-pointer hover:opacity-90"
                     />
                   ) : (
@@ -609,20 +619,20 @@ export default function VendorWalletPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-extrabold uppercase text-gray-400">Uploaded Payment Screenshot</span>
-                    <a
-                      href={selectedRequest.screenshotUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[11px] font-bold text-brand-600 flex items-center gap-1 hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(selectedRequest.screenshotUrl))}
+                      className="text-[11px] font-bold text-brand-600 flex items-center gap-1 hover:underline cursor-pointer"
                     >
                       <span>View Screenshot</span>
                       <ExternalLink className="w-3 h-3" />
-                    </a>
+                    </button>
                   </div>
                   <img
-                    src={selectedRequest.screenshotUrl}
+                    src={resolveScreenshotSrc(selectedRequest.screenshotUrl)}
                     alt="Payment Screenshot"
-                    className="w-full max-h-64 object-contain rounded-xl border border-gray-200 bg-slate-50"
+                    onClick={() => setPreviewScreenshotUrl(resolveScreenshotSrc(selectedRequest.screenshotUrl))}
+                    className="w-full max-h-64 object-contain rounded-xl border border-gray-200 bg-slate-50 cursor-pointer hover:opacity-95"
                   />
                 </div>
               ) : (
@@ -638,6 +648,35 @@ export default function VendorWalletPage() {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Screenshot Lightbox Popup */}
+      {previewScreenshotUrl && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewScreenshotUrl(null)}
+        >
+          <div
+            className="relative max-w-2xl w-full bg-white rounded-2xl p-3 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-black text-gray-900">Payment Screenshot Preview</span>
+              <button
+                type="button"
+                onClick={() => setPreviewScreenshotUrl(null)}
+                className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={previewScreenshotUrl}
+              alt="Full Payment Screenshot"
+              className="w-full max-h-[75vh] object-contain rounded-xl bg-slate-50"
+            />
           </div>
         </div>
       )}

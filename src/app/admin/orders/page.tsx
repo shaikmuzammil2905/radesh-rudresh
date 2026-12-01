@@ -314,12 +314,22 @@ function AdminOrdersContent() {
     const today = new Date();
     const nextDate = new Date(today);
     nextDate.setDate(today.getDate() + 1);
-    const dateStr = nextDate.toISOString().split('T')[0];
+    const defaultDateStr = nextDate.toISOString().split('T')[0];
 
-    const initialDate =
-      order.scheduledDeliveryDate && /^\d{4}-\d{2}-\d{2}$/.test(order.scheduledDeliveryDate)
-        ? order.scheduledDeliveryDate
-        : dateStr;
+    let initialDate = defaultDateStr;
+    if (order.scheduledDeliveryDate) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(order.scheduledDeliveryDate)) {
+        initialDate = order.scheduledDeliveryDate;
+      } else {
+        const parsed = new Date(order.scheduledDeliveryDate);
+        if (!isNaN(parsed.getTime())) {
+          const y = parsed.getFullYear();
+          const m = String(parsed.getMonth() + 1).padStart(2, '0');
+          const d = String(parsed.getDate()).padStart(2, '0');
+          initialDate = `${y}-${m}-${d}`;
+        }
+      }
+    }
 
     setScheduleStatus(
       CONTROLLED_ORDER_STATUSES.includes(order.status) ? order.status : 'Order Confirmed'
@@ -1027,7 +1037,7 @@ function AdminOrdersContent() {
       {/* UPDATE ORDER STATUS & DELIVERY CALENDAR MODAL             */}
       {/* ========================================================= */}
       {isScheduling && selectedOrder && (
-        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2.5 border-b border-gray-100">
               <div className="flex items-center gap-2">
