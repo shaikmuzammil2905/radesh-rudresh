@@ -35,6 +35,7 @@ import {
   INITIAL_BOOKINGS,
 } from '@/data/mockData';
 import { query, isDatabaseTemporarilyUnavailable } from '@/lib/postgres';
+import { getJsonFromS3, putJsonToS3, isS3Configured } from '@/lib/s3';
 
 interface CMSDatabase {
   products: Product[];
@@ -501,11 +502,40 @@ function loadFallbackDatabase(): CMSDatabase {
   return inMemoryDB;
 }
 
+const S3_CMS_KEY = 'cms/cms_store.json';
+
 function saveFallbackDatabase(db: CMSDatabase): void {
   inMemoryDB = db;
   try {
     fs.writeFileSync(DB_FILE_PATH, JSON.stringify(db, null, 2), 'utf-8');
   } catch { }
+  if (isS3Configured()) {
+    putJsonToS3(S3_CMS_KEY, db).catch(() => {});
+  }
+}
+
+async function loadFallbackDatabaseAsync(): Promise<CMSDatabase> {
+  if (isS3Configured()) {
+    const s3Db = await getJsonFromS3<CMSDatabase>(S3_CMS_KEY);
+    if (s3Db && Array.isArray(s3Db.products)) {
+      inMemoryDB = s3Db;
+      try {
+        fs.writeFileSync(DB_FILE_PATH, JSON.stringify(s3Db, null, 2), 'utf-8');
+      } catch { }
+      return s3Db;
+    }
+  }
+  return loadFallbackDatabase();
+}
+
+async function saveFallbackDatabaseAsync(db: CMSDatabase): Promise<void> {
+  inMemoryDB = db;
+  try {
+    fs.writeFileSync(DB_FILE_PATH, JSON.stringify(db, null, 2), 'utf-8');
+  } catch { }
+  if (isS3Configured()) {
+    await putJsonToS3(S3_CMS_KEY, db);
+  }
 }
 
 export const DEFAULT_CENTRAL_PICKUP: PickupLocationInfo = {
@@ -730,7 +760,8 @@ export async function getProducts(): Promise<Product[]> {
       console.warn('PostgreSQL getProducts error, falling back to local store:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().products.map((p) => {
+  const fallbackDb = await loadFallbackDatabaseAsync();
+  return fallbackDb.products.map((p) => {
     if (!p.vendorId && p.published === undefined && p.approvalStatus === undefined) {
       return {
         ...p,
@@ -908,14 +939,14 @@ export async function saveProduct(product: Product): Promise<Product> {
   }
 
   // Always sync to fallback database so both engines reflect the change immediately
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.products.findIndex((p) => p.id === product.id);
   if (index >= 0) {
     db.products[index] = { ...product, ...featuresData };
   } else {
     db.products.unshift({ ...product, ...featuresData });
   }
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return product;
 }
 
@@ -950,12 +981,12 @@ export async function savePriceHistory(record: ProductPriceHistory): Promise<Pro
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   if (!(db as any).priceHistory) {
     (db as any).priceHistory = [];
   }
   (db as any).priceHistory.unshift(record);
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return record;
 }
 
@@ -985,7 +1016,7 @@ export async function getPriceHistory(productId?: string): Promise<ProductPriceH
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const all: ProductPriceHistory[] = (db as any).priceHistory || [];
   return productId ? all.filter((h) => h.productId === productId) : all;
 }
@@ -1002,11 +1033,11 @@ export async function deleteProduct(productId: string): Promise<boolean> {
   }
 
   // Always delete from fallback database so changes are visible everywhere
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const initLen = db.products.length;
   db.products = db.products.filter((p) => p.id !== productId);
   if (db.products.length !== initLen) {
-    saveFallbackDatabase(db);
+    await saveFallbackDatabaseAsync(db);
     return true;
   }
   return deletedFromPg;
