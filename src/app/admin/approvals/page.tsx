@@ -100,6 +100,7 @@ export default function ApprovalsAdminPage() {
           id: p.id,
           action: 'publish',
           adminFinalPrice: p.adminFinalPrice || p.pricePerSqFt,
+          productFallback: p,
         }),
       });
       if (res.ok) {

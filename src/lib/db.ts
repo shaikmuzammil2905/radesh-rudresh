@@ -468,7 +468,6 @@ const INITIAL_WITHDRAWALS: WithdrawalRequest[] = [
 let inMemoryDB: CMSDatabase | null = null;
 
 function loadFallbackDatabase(): CMSDatabase {
-  if (inMemoryDB) return inMemoryDB;
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
       const data = fs.readFileSync(DB_FILE_PATH, 'utf-8');
@@ -476,6 +475,7 @@ function loadFallbackDatabase(): CMSDatabase {
       return inMemoryDB!;
     }
   } catch { }
+  if (inMemoryDB) return inMemoryDB;
 
   inMemoryDB = {
     products: INITIAL_PRODUCTS,

@@ -320,7 +320,10 @@ export async function PATCH(req: Request) {
     }
 
     const allProducts = await getProducts();
-    const existing = allProducts.find((p) => p.id === body.id);
+    let existing = allProducts.find((p) => p.id === body.id);
+    if (!existing && isAdmin && body.productFallback && body.productFallback.id === body.id) {
+      existing = body.productFallback as Product;
+    }
     if (!existing) {
       return NextResponse.json({ success: false, message: 'Product not found' }, { status: 404 });
     }

@@ -121,6 +121,7 @@ export default function VendorRequestsAdminPage() {
           adminFinalPrice: finalPrice,
           adminFeedback: feedback !== undefined ? feedback : feedbackInput,
           changeReason: `Admin ${action.replace('_', ' ')} with Final Price ₹${finalPrice}`,
+          productFallback: p,
         }),
       });
 
