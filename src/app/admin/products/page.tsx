@@ -95,7 +95,7 @@ export default function AdminProductsPage() {
       image: '/assets/prod_italian_white_grand.png',
       featured: false,
       bestSeller: false,
-      approvalStatus: 'Approved',
+      approvalStatus: 'Published',
       published: true,
     });
     setIsModalOpen(true);
@@ -110,10 +110,24 @@ export default function AdminProductsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const payload = isEditing
+        ? {
+            ...editProduct,
+            adminFinalPrice: Number(editProduct.pricePerSqFt),
+            action: editProduct.published ? 'publish' : 'update_price',
+          }
+        : {
+            ...editProduct,
+            action: 'admin_create',
+            adminFinalPrice: Number(editProduct.pricePerSqFt),
+            approvalStatus: 'Published',
+            published: true,
+          };
+
       const res = await fetch('/api/cms/products', {
-        method: 'POST',
+        method: isEditing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editProduct),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (data.success) {

@@ -54,6 +54,9 @@ export const ProductListingScreen: React.FC = () => {
   ];
 
   const filteredProducts = products.filter((product) => {
+    if (product.published !== true || product.approvalStatus !== 'Published') {
+      return false;
+    }
     const matchesCategory =
       selectedCategory === 'All' || product.category === selectedCategory;
     const matchesSearch =

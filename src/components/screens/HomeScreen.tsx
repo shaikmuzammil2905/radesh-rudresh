@@ -61,11 +61,13 @@ export const HomeScreen: React.FC = () => {
   useEffect(() => {
     if (products && products.length > 0) {
       const active = products.filter(
-        (p: Product) => p.published !== false && (p.approvalStatus === undefined || p.approvalStatus === 'Approved')
+        (p: Product) => p.published === true && p.approvalStatus === 'Published'
       );
       if (active.length > 0) {
         const featured = active.filter((p: Product) => p.bestSeller || p.featured);
         setBestSellers(featured.length > 0 ? featured.slice(0, 6) : active.slice(0, 6));
+      } else {
+        setBestSellers([]);
       }
     }
   }, [products]);

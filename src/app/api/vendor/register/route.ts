@@ -40,11 +40,21 @@ export async function POST(req: Request) {
     const saved = await saveVendor(newVendor);
     await addAuditLog('VENDOR_REGISTRATION', `New vendor registered: ${saved.businessName} (${saved.id})`);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Vendor registered successfully and submitted for admin verification',
       vendor: saved,
     });
+
+    response.cookies.set('rr_vendor_token', saved.id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7,
+      path: '/',
+    });
+
+    return response;
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });
   }

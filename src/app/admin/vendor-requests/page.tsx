@@ -94,12 +94,15 @@ export default function VendorRequestsAdminPage() {
   // Perform action: Approve, Approve & Publish, Reject, Request Changes
   const handleAction = async (
     p: Product,
-    action: 'approve' | 'publish' | 'reject' | 'request_changes',
+    action: 'approve' | 'publish' | 'reject' | 'request_changes' | 'update_price',
     feedback?: string
   ) => {
-    const finalPrice = parseFloat(adminPriceInput) || p.adminFinalPrice || p.pricePerSqFt;
-    if (finalPrice <= 0 && (action === 'approve' || action === 'publish')) {
-      alert('Final Customer Selling Price must be greater than zero');
+    const finalPrice = Number(adminPriceInput);
+    if (
+      (action === 'approve' || action === 'publish' || action === 'update_price') &&
+      (!Number.isFinite(finalPrice) || finalPrice <= 0)
+    ) {
+      alert('Final Customer Selling Price must be a valid number greater than zero');
       return;
     }
 
@@ -121,8 +124,10 @@ export default function VendorRequestsAdminPage() {
         showToast(
           action === 'publish'
             ? `✓ Product "${p.name}" Published to live Customer App at ₹${finalPrice}/sq.ft`
+            : action === 'update_price'
+            ? `✓ Final Customer Price updated to ₹${finalPrice}/sq.ft`
             : action === 'approve'
-            ? `✓ Product "${p.name}" Approved (Held unlisted until published)`
+            ? `✓ Product "${p.name}" Approved at ₹${finalPrice}/sq.ft (Held unlisted until published)`
             : action === 'request_changes'
             ? `✓ Changes requested sent to vendor: "${p.vendorName}"`
             : `✓ Product submission rejected.`
@@ -608,13 +613,13 @@ export default function VendorRequestsAdminPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                {/* 1. SAVE / APPROVE (Hidden from public) */}
+                {/* 1. SAVE PRICE (Preserves published state if live, or approves unlisted) */}
                 <button
                   type="button"
-                  onClick={() => handleAction(selectedProduct, 'approve')}
+                  onClick={() => handleAction(selectedProduct, selectedProduct.published ? 'update_price' : 'approve')}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
                 >
-                  Save / Approve
+                  {selectedProduct.published ? 'Save Price' : 'Save Price / Approve'}
                 </button>
 
                 {/* 2. APPROVE & PUBLISH (Immediately live on User Panel) */}

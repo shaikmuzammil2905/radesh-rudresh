@@ -147,14 +147,18 @@ export default function AdminDashboardPage() {
     if (!editingProduct) return;
     setSavingProduct(true);
     try {
-      const updatedProduct = {
-        ...editingProduct,
-        commissionPercent: Number(newCommissionPercent),
-      };
+      const base = editingProduct.vendorPrice || editingProduct.vendorBasePrice || editingProduct.pricePerSqFt;
+      const commPct = Number(newCommissionPercent);
+      const updatedFinal = Math.round(base * (1 + commPct / 100));
       const res = await fetch('/api/cms/products', {
-        method: 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedProduct),
+        body: JSON.stringify({
+          id: editingProduct.id,
+          action: 'update_price',
+          commissionPercent: commPct,
+          adminFinalPrice: updatedFinal,
+        }),
       });
       if (res.ok) {
         setEditingProduct(null);
@@ -170,15 +174,14 @@ export default function AdminDashboardPage() {
   // Quick Approve Product
   const handleApproveProduct = async (product: Product) => {
     try {
-      const updatedProduct = {
-        ...product,
-        approvalStatus: 'Approved',
-        published: true,
-      };
       const res = await fetch('/api/cms/products', {
-        method: 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedProduct),
+        body: JSON.stringify({
+          id: product.id,
+          action: 'publish',
+          adminFinalPrice: product.adminFinalPrice || product.pricePerSqFt,
+        }),
       });
       if (res.ok) {
         fetchDashboardData();

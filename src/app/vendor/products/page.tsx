@@ -27,7 +27,6 @@ interface VendorProductItem {
   name: string;
   category: string;
   vendorPrice: number;
-  adminFinalPrice?: number;
   priceFormatted: string;
   unit: string;
   stock: number;
@@ -112,7 +111,6 @@ export default function VendorProductsPage() {
             name: p.name,
             category: p.category || 'Marble & Stone',
             vendorPrice: vPrice,
-            adminFinalPrice: p.adminFinalPrice,
             priceFormatted: `₹ ${vPrice.toLocaleString('en-IN')}`,
             unit: p.thickness ? `/ Sq.ft` : '/ Unit',
             stock,
@@ -435,16 +433,9 @@ export default function VendorProductsPage() {
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs mt-1">
                     <div>
-                      <span className="text-[10px] text-gray-400 uppercase font-semibold">Your Quoted Price: </span>
+                      <span className="text-[10px] text-gray-400 uppercase font-semibold">Your Submitted Price: </span>
                       <strong className="text-gray-900 font-black">₹{item.vendorPrice}{item.unit}</strong>
                     </div>
-
-                    {item.published && item.adminFinalPrice && (
-                      <div className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md">
-                        <span className="text-[10px] uppercase font-semibold">Live Selling Price: </span>
-                        <span>₹{item.adminFinalPrice}{item.unit}</span>
-                      </div>
-                    )}
 
                     <div className="text-gray-500 text-[11px]">
                       Stock: <strong className="text-gray-800">{item.stock} Sq.ft</strong>

@@ -579,10 +579,15 @@ function mapOrderRow(row: any): ProductOrder {
 function mapProductRow(row: any): Product {
   const gallery = typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery || []);
   const features = typeof row.features === 'string' ? JSON.parse(row.features) : (row.features || {});
-  const price = Number(row.price_per_sqft || row.admin_final_price || features.adminFinalPrice || 350);
+  const price = Number(row.admin_final_price ?? features.adminFinalPrice ?? row.price_per_sqft ?? 350);
   const vPrice = Number(row.vendor_price ?? features.vendorPrice ?? row.vendor_base_price ?? price);
   const comm = Number(row.commission_percent || 8);
-  const isPub = row.published !== undefined ? Boolean(row.published) : (features.published !== undefined ? Boolean(features.published) : (row.approval_status === 'Published' || features.approvalStatus === 'Published'));
+  const rawStatus = row.approval_status || features.approvalStatus;
+  const isPub = row.published !== undefined
+    ? Boolean(row.published)
+    : (features.published !== undefined
+      ? Boolean(features.published)
+      : (rawStatus === 'Published' || (!row.vendor_id && !rawStatus)));
 
   return {
     id: row.id,
@@ -725,7 +730,18 @@ export async function getProducts(): Promise<Product[]> {
       console.warn('PostgreSQL getProducts error, falling back to local store:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().products;
+  return loadFallbackDatabase().products.map((p) => {
+    if (!p.vendorId && p.published === undefined && p.approvalStatus === undefined) {
+      return {
+        ...p,
+        approvalStatus: 'Published' as const,
+        published: true,
+        adminFinalPrice: p.adminFinalPrice ?? p.pricePerSqFt,
+        vendorPrice: p.vendorPrice ?? p.pricePerSqFt,
+      };
+    }
+    return p;
+  });
 }
 
 export async function saveProduct(product: Product): Promise<Product> {

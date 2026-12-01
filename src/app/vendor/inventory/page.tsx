@@ -119,6 +119,7 @@ export default function VendorInventoryPage() {
           availableStockSqFt: newQty,
           stockStatus: newQty <= 0 ? 'Out of Stock' : 'In Stock',
           vendorId: vendorSession.id,
+          stockOnly: true,
         }),
       });
       const data = await res.json();

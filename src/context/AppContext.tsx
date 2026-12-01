@@ -132,6 +132,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         if (data.success && Array.isArray(data.products)) {
           setProducts(data.products);
+          setSelectedProduct((prev) => {
+            if (!prev) return prev;
+            const fresh = data.products.find((p: Product) => p.id === prev.id);
+            return fresh || { ...prev, published: false, approvalStatus: 'Rejected' };
+          });
           return data.products;
         }
       }

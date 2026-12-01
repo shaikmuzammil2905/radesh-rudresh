@@ -32,7 +32,7 @@ export const ProductDetailScreen: React.FC = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [areaSqFt, setAreaSqFt] = useState(100);
 
-  if (!selectedProduct || selectedProduct.published === false || (selectedProduct.approvalStatus !== 'Published' && selectedProduct.approvalStatus !== 'Approved')) {
+  if (!selectedProduct || selectedProduct.published !== true || selectedProduct.approvalStatus !== 'Published') {
     return (
       <div className="p-12 text-center max-w-md mx-auto my-12 bg-white rounded-3xl border border-gray-100 shadow-sm space-y-3">
         <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto">
