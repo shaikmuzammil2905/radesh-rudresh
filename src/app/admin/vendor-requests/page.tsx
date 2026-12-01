@@ -40,6 +40,7 @@ export default function VendorRequestsAdminPage() {
   const [feedbackModalAction, setFeedbackModalAction] = useState<'reject' | 'request_changes' | null>(null);
   const [priceHistory, setPriceHistory] = useState<ProductPriceHistory[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -97,7 +98,8 @@ export default function VendorRequestsAdminPage() {
     action: 'approve' | 'publish' | 'reject' | 'request_changes' | 'update_price',
     feedback?: string
   ) => {
-    const finalPrice = Number(adminPriceInput);
+    const cleanVal = String(adminPriceInput).replace(/,/g, '').trim();
+    const finalPrice = Math.round(Number(cleanVal) * 100) / 100;
     if (
       (action === 'approve' || action === 'publish' || action === 'update_price') &&
       (!Number.isFinite(finalPrice) || finalPrice <= 0)
@@ -105,6 +107,9 @@ export default function VendorRequestsAdminPage() {
       alert('Final Customer Selling Price must be a valid number greater than zero');
       return;
     }
+
+    if (submitting) return;
+    setSubmitting(true);
 
     try {
       const res = await fetch('/api/cms/products', {
@@ -118,6 +123,12 @@ export default function VendorRequestsAdminPage() {
           changeReason: `Admin ${action.replace('_', ' ')} with Final Price ₹${finalPrice}`,
         }),
       });
+
+      if (res.status === 401) {
+        alert('Admin session expired. Please sign in again.');
+        window.location.href = '/admin/login';
+        return;
+      }
 
       const data = await res.json();
       if (data.success) {
@@ -140,6 +151,8 @@ export default function VendorRequestsAdminPage() {
       }
     } catch (err: any) {
       alert(err.message || 'Error communicating with database');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -498,7 +511,8 @@ export default function VendorRequestsAdminPage() {
                     <span className="text-xl font-black text-brand-600">₹</span>
                     <input
                       type="number"
-                      step="1"
+                      step="0.01"
+                      min="0.01"
                       value={adminPriceInput}
                       onChange={(e) => setAdminPriceInput(e.target.value)}
                       placeholder="e.g. 400"
@@ -616,20 +630,22 @@ export default function VendorRequestsAdminPage() {
                 {/* 1. SAVE PRICE (Preserves published state if live, or approves unlisted) */}
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => handleAction(selectedProduct, selectedProduct.published ? 'update_price' : 'approve')}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
                 >
-                  {selectedProduct.published ? 'Save Price' : 'Save Price / Approve'}
+                  {submitting ? 'Saving...' : selectedProduct.published ? 'Save Price' : 'Save Price / Approve'}
                 </button>
 
                 {/* 2. APPROVE & PUBLISH (Immediately live on User Panel) */}
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => handleAction(selectedProduct, 'publish')}
-                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black rounded-xl text-xs shadow-md shadow-emerald-500/20 transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white font-black rounded-xl text-xs shadow-md shadow-emerald-500/20 transition cursor-pointer flex items-center gap-1.5 active:scale-95"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Approve &amp; Publish</span>
+                  <span>{submitting ? 'Publishing...' : 'Approve & Publish'}</span>
                 </button>
               </div>
             </div>

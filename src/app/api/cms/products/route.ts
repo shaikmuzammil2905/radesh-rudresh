@@ -436,22 +436,23 @@ export async function PATCH(req: Request) {
     // ADMIN OPERATIONS (Approval, Final Price Modification, Publishing, Reject, Change Request)
     const action = body.action as string | undefined;
     const prevAdminPrice = Number(existing.adminFinalPrice ?? existing.pricePerSqFt);
-    const newAdminPrice =
+    const rawAdminPrice =
       body.adminFinalPrice !== undefined
-        ? Number(body.adminFinalPrice)
+        ? Number(String(body.adminFinalPrice).replace(/,/g, '').trim())
         : body.pricePerSqFt !== undefined
-        ? Number(body.pricePerSqFt)
+        ? Number(String(body.pricePerSqFt).replace(/,/g, '').trim())
         : prevAdminPrice;
+    const newAdminPrice = Math.round(rawAdminPrice * 100) / 100;
 
     // Never overwrite vendor's original submitted price
     const vendorPrice = Number(existing.vendorPrice ?? existing.vendorBasePrice ?? existing.pricePerSqFt);
 
     if (
       (action === 'publish' || action === 'approve_publish' || action === 'approve' || action === 'update_price') &&
-      (!Number.isFinite(newAdminPrice) || newAdminPrice <= 0)
+      (!Number.isFinite(newAdminPrice) || newAdminPrice <= 0 || newAdminPrice > 10000000)
     ) {
       return NextResponse.json(
-        { success: false, message: 'Valid positive Final Customer Selling Price is required' },
+        { success: false, message: 'Valid positive Final Customer Selling Price (up to ₹1,00,00,000) is required' },
         { status: 400 }
       );
     }

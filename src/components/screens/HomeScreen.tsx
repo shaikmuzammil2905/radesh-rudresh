@@ -58,14 +58,22 @@ export const HomeScreen: React.FC = () => {
   const [topWorkers, setTopWorkers] = useState<Worker[]>(INITIAL_WORKERS.slice(0, 3));
 
   // Sync bestSellers whenever global products list updates from DB
+  // Prioritize newly published products first so approved vendor/admin items immediately appear on the Main Page
   useEffect(() => {
     if (products && products.length > 0) {
       const active = products.filter(
         (p: Product) => p.published === true && p.approvalStatus === 'Published'
       );
       if (active.length > 0) {
-        const featured = active.filter((p: Product) => p.bestSeller || p.featured);
-        setBestSellers(featured.length > 0 ? featured.slice(0, 6) : active.slice(0, 6));
+        const sorted = [...active].sort((a, b) => {
+          const aTime = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+          const bTime = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+          if (bTime !== aTime) return bTime - aTime;
+          const aScore = (a.vendorId ? 2 : 0) + (a.bestSeller || a.featured ? 1 : 0);
+          const bScore = (b.vendorId ? 2 : 0) + (b.bestSeller || b.featured ? 1 : 0);
+          return bScore - aScore;
+        });
+        setBestSellers(sorted.slice(0, 10));
       } else {
         setBestSellers([]);
       }

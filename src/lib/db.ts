@@ -591,7 +591,7 @@ function mapProductRow(row: any): Product {
 
   return {
     id: row.id,
-    vendorId: row.vendor_id || undefined,
+    vendorId: row.vendor_id || features.vendorId || undefined,
     name: row.name,
     category: row.category,
     pricePerSqFt: price,
@@ -744,6 +744,40 @@ export async function getProducts(): Promise<Product[]> {
   });
 }
 
+let productSchemaEnsured = false;
+
+async function ensureProductColumnsAndTable(): Promise<void> {
+  if (productSchemaEnsured) return;
+  try {
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS admin_final_price NUMERIC(12,2)`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_price NUMERIC(12,2)`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS published BOOLEAN DEFAULT false`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS admin_feedback TEXT`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS published_at TIMESTAMP WITH TIME ZONE`);
+    await query(`ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP`);
+    await query(`ALTER TABLE products ALTER COLUMN price_per_sqft TYPE NUMERIC(12,2)`);
+    await query(`
+      CREATE TABLE IF NOT EXISTS product_price_history (
+        id VARCHAR(64) PRIMARY KEY,
+        product_id VARCHAR(64) REFERENCES products(id) ON DELETE CASCADE,
+        prev_vendor_price NUMERIC(12,2),
+        new_vendor_price NUMERIC(12,2),
+        prev_admin_final_price NUMERIC(12,2),
+        new_admin_final_price NUMERIC(12,2),
+        changed_by VARCHAR(32) NOT NULL,
+        changed_by_name VARCHAR(128),
+        change_reason TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    productSchemaEnsured = true;
+  } catch (err: any) {
+    console.warn('ensureProductColumnsAndTable warning:', err?.message);
+  }
+}
+
 export async function saveProduct(product: Product): Promise<Product> {
   const id = product.id || `prod-${Date.now()}`;
   product.id = id;
@@ -755,12 +789,14 @@ export async function saveProduct(product: Product): Promise<Product> {
     ? Number(product.adminFinalPrice)
     : Number(product.pricePerSqFt);
 
-  product.vendorPrice = vPrice;
-  product.vendorBasePrice = vPrice;
-  product.adminFinalPrice = adminPrice;
-  product.pricePerSqFt = adminPrice; // Customer-facing price
+  product.vendorPrice = Number(vPrice.toFixed(2));
+  product.vendorBasePrice = product.vendorPrice;
+  product.adminFinalPrice = Number(adminPrice.toFixed(2));
+  product.pricePerSqFt = product.adminFinalPrice; // Customer-facing price
 
+  const nowIso = new Date().toISOString();
   const featuresData = {
+    vendorId: product.vendorId || undefined,
     vendorName: product.vendorName,
     vendorLocation: product.vendorLocation,
     type: product.type,
@@ -770,30 +806,48 @@ export async function saveProduct(product: Product): Promise<Product> {
     featured: Boolean(product.featured),
     bestSeller: Boolean(product.bestSeller),
     published: Boolean(product.published),
-    vendorPrice: vPrice,
-    adminFinalPrice: adminPrice,
+    vendorPrice: product.vendorPrice,
+    adminFinalPrice: product.adminFinalPrice,
     approvalStatus: product.approvalStatus || 'Pending',
     adminFeedback: product.adminFeedback || null,
-    submittedAt: product.submittedAt || new Date().toISOString(),
+    submittedAt: product.submittedAt || nowIso,
     reviewedAt: product.reviewedAt || null,
     publishedAt: product.publishedAt || null,
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso,
   };
 
   if (isPostgresConfigured()) {
     try {
+      await ensureProductColumnsAndTable();
+
+      // Guard against FK violation if vendorId is a local/demo ID not yet in vendors table
+      let safeVendorFk: string | null = product.vendorId || null;
+      if (safeVendorFk) {
+        try {
+          const vCheck = await query('SELECT id FROM vendors WHERE id = $1 LIMIT 1', [safeVendorFk]);
+          if (!vCheck.rows || vCheck.rows.length === 0) {
+            safeVendorFk = null;
+          }
+        } catch {
+          safeVendorFk = null;
+        }
+      }
+
       await query(
         `INSERT INTO products (
-          id, vendor_id, name, category, price_per_sqft, rating, review_count,
-          stock_sqft, min_order_sqft, description, features, image, gallery,
-          status, approval_status, commission_percent
+          id, vendor_id, name, category, price_per_sqft, admin_final_price, vendor_price,
+          rating, review_count, stock_sqft, min_order_sqft, description, features, image, gallery,
+          status, approval_status, published, admin_feedback, commission_percent,
+          submitted_at, reviewed_at, published_at, updated_at
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
         ) ON CONFLICT (id) DO UPDATE SET
-          vendor_id = EXCLUDED.vendor_id,
+          vendor_id = COALESCE(EXCLUDED.vendor_id, products.vendor_id),
           name = EXCLUDED.name,
           category = EXCLUDED.category,
           price_per_sqft = EXCLUDED.price_per_sqft,
+          admin_final_price = EXCLUDED.admin_final_price,
+          vendor_price = EXCLUDED.vendor_price,
           rating = EXCLUDED.rating,
           review_count = EXCLUDED.review_count,
           stock_sqft = EXCLUDED.stock_sqft,
@@ -804,13 +858,21 @@ export async function saveProduct(product: Product): Promise<Product> {
           gallery = EXCLUDED.gallery,
           status = EXCLUDED.status,
           approval_status = EXCLUDED.approval_status,
-          commission_percent = EXCLUDED.commission_percent`,
+          published = EXCLUDED.published,
+          admin_feedback = EXCLUDED.admin_feedback,
+          commission_percent = EXCLUDED.commission_percent,
+          submitted_at = EXCLUDED.submitted_at,
+          reviewed_at = EXCLUDED.reviewed_at,
+          published_at = EXCLUDED.published_at,
+          updated_at = EXCLUDED.updated_at`,
         [
           id,
-          product.vendorId || null,
+          safeVendorFk,
           product.name,
           product.category,
-          adminPrice,
+          product.adminFinalPrice,
+          product.adminFinalPrice,
+          product.vendorPrice,
           product.rating || 4.8,
           product.reviewCount || 120,
           product.availableStockSqFt || 5000,
@@ -821,11 +883,27 @@ export async function saveProduct(product: Product): Promise<Product> {
           JSON.stringify(product.galleryImages || []),
           product.stockStatus || 'In Stock',
           product.approvalStatus || 'Pending',
+          Boolean(product.published),
+          product.adminFeedback || null,
           product.commissionPercent || 8,
+          product.submittedAt || nowIso,
+          product.reviewedAt || null,
+          product.publishedAt || null,
+          nowIso,
         ]
       );
-    } catch (err) {
-      console.warn('PostgreSQL saveProduct error, using fallback:', (err as any).message);
+    } catch (err: any) {
+      const isNetworkOffline =
+        isDatabaseTemporarilyUnavailable() ||
+        err?.code === 'ENOTFOUND' ||
+        err?.code === 'ECONNREFUSED' ||
+        err?.code === 'EHOSTUNREACH' ||
+        err?.code === 'ETIMEDOUT';
+      if (!isNetworkOffline) {
+        console.error('PostgreSQL saveProduct failed:', err?.message);
+        throw new Error(`Database save failed: ${err?.message || 'Unknown PostgreSQL error'}`);
+      }
+      console.warn('PostgreSQL saveProduct offline, using fallback:', err?.message);
     }
   }
 

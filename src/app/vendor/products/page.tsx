@@ -86,10 +86,13 @@ export default function VendorProductsPage() {
   ];
 
   const categories = [
-    { label: 'Marble & Stone', value: 'Marble & Stone' },
-    { label: 'Building Material', value: 'Building' },
-    { label: 'Electrical', value: 'Electrical' },
-    { label: 'Plumbing', value: 'Plumbing' },
+    { label: 'Marble', value: 'Marble' },
+    { label: 'Granite', value: 'Granite' },
+    { label: 'Tiles', value: 'Tiles' },
+    { label: 'Quartz', value: 'Quartz' },
+    { label: 'Natural Stone', value: 'Natural Stone' },
+    { label: 'Bathroom Collection', value: 'Bathroom Collection' },
+    { label: 'Kitchen Collection', value: 'Kitchen Collection' },
   ];
 
   const showToast = (msg: string) => {
@@ -201,7 +204,7 @@ export default function VendorProductsPage() {
   const openNew = () => {
     setEditingProduct(null);
     setFormName('');
-    setFormCategory('Marble & Stone');
+    setFormCategory('Marble');
     setFormPrice('350');
     setFormUnit('/ Sq.ft');
     setFormStock('1000');
@@ -222,7 +225,7 @@ export default function VendorProductsPage() {
     const payload: Partial<Product> = {
       id: editingProduct?.id,
       name: formName,
-      category: (formCategory === 'Building' ? 'Natural Stone' : formCategory) as any,
+      category: (formCategory === 'Building' || formCategory === 'Marble & Stone' ? 'Marble' : formCategory) as any,
       pricePerSqFt: rawPrice,
       vendorPrice: rawPrice,
       vendorBasePrice: rawPrice,
