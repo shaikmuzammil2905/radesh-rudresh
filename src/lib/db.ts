@@ -2216,7 +2216,13 @@ export async function updateWithdrawalStatus(
   const withdrawal = db.withdrawals.find((w) => w.id === id);
   if (!withdrawal) return null;
   withdrawal.status = status;
+  if (updates?.paymentStatus !== undefined) withdrawal.paymentStatus = updates.paymentStatus;
+  if (updates?.paidAmount !== undefined) withdrawal.paidAmount = updates.paidAmount;
+  if (updates?.paymentDate !== undefined) withdrawal.paymentDate = updates.paymentDate;
+  if (updates?.paymentMethod !== undefined) withdrawal.paymentMethod = updates.paymentMethod;
+  if (updates?.paidByAdmin !== undefined) withdrawal.paidByAdmin = updates.paidByAdmin;
   if (updates?.screenshotUrl !== undefined) withdrawal.screenshotUrl = updates.screenshotUrl;
+  if (updates?.screenshotUploadedAt !== undefined) withdrawal.screenshotUploadedAt = updates.screenshotUploadedAt;
   if (updates?.adminNotes !== undefined) withdrawal.adminNotes = updates.adminNotes;
   if (updates?.transactionId !== undefined) withdrawal.transactionId = updates.transactionId;
   withdrawal.updatedAt = new Date().toISOString();

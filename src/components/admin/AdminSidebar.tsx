@@ -75,7 +75,7 @@ export const AdminSidebar: React.FC<SidebarProps> = ({ onCloseMobile, pendingApp
       badge: pendingApprovalsCount > 0 ? String(pendingApprovalsCount) : undefined,
     },
     { label: 'Reports', href: '/admin/reports', icon: FileBarChart2 },
-    { label: 'Wallet', href: '/admin/wallet', icon: Wallet },
+    { label: 'Vendor Withdrawals', href: '/admin/withdrawals', icon: Wallet },
     { label: 'Settings', href: '/admin/settings', icon: Settings },
   ];
 

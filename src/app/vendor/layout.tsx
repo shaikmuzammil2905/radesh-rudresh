@@ -47,7 +47,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
     { label: 'Products', href: '/vendor/products', icon: Package },
     { label: 'Orders', href: '/vendor/orders', icon: ShoppingBag, badge: '32' },
     { label: 'Inventory', href: '/vendor/inventory', icon: Layers },
-    { label: 'Wallet', href: '/vendor/wallet', icon: Wallet },
+    { label: 'Withdrawals', href: '/vendor/withdrawals', icon: Wallet },
     { label: 'Workers', href: '/vendor/workers', icon: Users },
     { label: 'Profile', href: '/vendor/profile', icon: User },
   ];
@@ -56,7 +56,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
     { label: 'Home', href: '/vendor', icon: Home },
     { label: 'Products', href: '/vendor/products', icon: Package },
     { label: 'Orders', href: '/vendor/orders', icon: ShoppingBag },
-    { label: 'Wallet', href: '/vendor/wallet', icon: Wallet },
+    { label: 'Withdrawals', href: '/vendor/withdrawals', icon: Wallet },
     { label: 'Profile', href: '/vendor/profile', icon: User },
   ];
 

@@ -469,14 +469,20 @@ export interface WithdrawalRequest {
   transactionId?: string;
   beneficiaryName: string;
   beneficiaryType: 'Vendor' | 'Worker';
+  accountHolderName?: string;
   amount: number;
+  paidAmount?: number;
   bankName: string;
   accountNumber: string;
   ifsc: string;
   paymentMethod?: string;
+  paymentDate?: string;
   screenshotUrl?: string;
+  screenshotUploadedAt?: string;
+  paidByAdmin?: string;
   adminNotes?: string;
   status: WithdrawalPaymentStatus;
+  paymentStatus?: 'Pending' | 'Processing' | 'Completed' | 'Failed' | 'Rejected';
   requestedAt: string;
   updatedAt?: string;
 }
