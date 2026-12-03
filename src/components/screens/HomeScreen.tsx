@@ -489,6 +489,15 @@ export const HomeScreen: React.FC = () => {
 
                   <div className="p-2.5 flex flex-col flex-1 justify-between">
                     <div onClick={() => handleProductClick(product)} className="cursor-pointer">
+                      <div className="flex items-center gap-1 text-[9.5px] font-bold text-gray-500 truncate mb-0.5">
+                        <span className="text-brand-600">{product.category}</span>
+                        {product.companyBrand && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate">{product.companyBrand}</span>
+                          </>
+                        )}
+                      </div>
                       <h4 className="font-bold text-gray-900 text-xs line-clamp-1 group-hover:text-brand-500 transition-colors">
                         {product.name}
                       </h4>

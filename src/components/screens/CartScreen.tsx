@@ -12,6 +12,7 @@ import {
   Building
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { getProductSpecEntries } from '@/lib/productSpecs';
 import { Header } from '../common/Header';
 
 export const CartScreen: React.FC = () => {
@@ -125,6 +126,17 @@ export const CartScreen: React.FC = () => {
                       <span className="text-[9.5px] text-gray-500 font-medium">
                         / Sq.ft
                       </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {getProductSpecEntries(item.product).slice(0, 6).map((spec) => (
+                        <span
+                          key={spec.label}
+                          className="text-[9.5px] bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded-md"
+                        >
+                          {spec.label}: {spec.value}
+                        </span>
+                      ))}
                     </div>
 
                     {isOutOfStock && (

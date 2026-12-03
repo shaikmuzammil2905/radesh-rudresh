@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { SiteSettings } from '@/types';
-import { Save, Building2, Phone, Mail, MapPin, Globe, Check, AlertCircle } from 'lucide-react';
+import { getMergedProductSpecConfig } from '@/lib/productSpecs';
+import { Save, Building2, Phone, Mail, MapPin, Globe, Check, AlertCircle, Sliders } from 'lucide-react';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
@@ -16,7 +17,12 @@ export default function AdminSettingsPage() {
       try {
         const res = await fetch('/api/cms/settings');
         const data = await res.json();
-        if (data.success) setSettings(data.settings);
+        if (data.success) {
+          setSettings({
+            ...data.settings,
+            productSpecConfig: getMergedProductSpecConfig(data.settings),
+          });
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -234,6 +240,94 @@ export default function AdminSettingsPage() {
               />
             </div>
           </div>
+        </div>
+
+        {/* Product Category Specifications Configuration (Tiles) */}
+        <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-brand-500" />
+              <span>Product Specification Options (Tiles)</span>
+            </h2>
+            <span className="text-[10.5px] text-gray-400 font-medium">Comma-separated options shown in Vendor &amp; Admin forms</span>
+          </div>
+
+          {(() => {
+            const specCfg = getMergedProductSpecConfig(settings);
+            const parseList = (val: string) =>
+              val
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Companies / Brands</label>
+                  <input
+                    type="text"
+                    value={specCfg.tileBrands.join(', ')}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        productSpecConfig: { ...specCfg, tileBrands: parseList(e.target.value) },
+                      })
+                    }
+                    placeholder="CERA, Kajaria, Somany, Johnson, Orientbell"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Tile Sizes</label>
+                  <input
+                    type="text"
+                    value={specCfg.tileSizes.join(', ')}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        productSpecConfig: { ...specCfg, tileSizes: parseList(e.target.value) },
+                      })
+                    }
+                    placeholder="2 × 2 ft, 4 × 2 ft, 4 × 4 ft, 600 × 600 mm"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Tile Types (Finish)</label>
+                  <input
+                    type="text"
+                    value={specCfg.tileTypes.join(', ')}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        productSpecConfig: { ...specCfg, tileTypes: parseList(e.target.value) },
+                      })
+                    }
+                    placeholder="Glazed, Matt, Glossy, Anti-Skid, Polished, Satin"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Tile Type / Quality</label>
+                  <input
+                    type="text"
+                    value={specCfg.tileQualities.join(', ')}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        productSpecConfig: { ...specCfg, tileQualities: parseList(e.target.value) },
+                      })
+                    }
+                    placeholder="Premium, Standard, Economy, Commercial"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-900"
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Save Button */}

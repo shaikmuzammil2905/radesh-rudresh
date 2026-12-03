@@ -17,6 +17,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { getProductSpecEntries } from '@/lib/productSpecs';
 import { Header } from '../common/Header';
 
 export const ProductDetailScreen: React.FC = () => {
@@ -30,6 +31,7 @@ export const ProductDetailScreen: React.FC = () => {
   } = useApp();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [areaSqFt, setAreaSqFt] = useState(100);
 
   if (!selectedProduct || selectedProduct.published !== true || (selectedProduct.approvalStatus !== 'Published' && selectedProduct.approvalStatus !== 'Approved')) {
@@ -53,9 +55,14 @@ export const ProductDetailScreen: React.FC = () => {
   }
 
   const wishlisted = isWishlisted(selectedProduct.id);
-  const gallery = selectedProduct.galleryImages && selectedProduct.galleryImages.length > 0
-    ? selectedProduct.galleryImages
-    : [selectedProduct.image];
+  const gallery = Array.from(
+    new Set(
+      [selectedProduct.image, ...(selectedProduct.galleryImages || [])].filter(
+        (img): img is string => Boolean(img && img.trim())
+      )
+    )
+  );
+  const safeImageIndex = selectedImageIndex < gallery.length ? selectedImageIndex : 0;
 
   const subtotal = areaSqFt * selectedProduct.pricePerSqFt;
   const gst = Math.round(subtotal * 0.18);
@@ -81,13 +88,32 @@ export const ProductDetailScreen: React.FC = () => {
         showCart={true}
       />
 
-      {/* Main Image Display */}
-      <div className="relative aspect-4/3 bg-gray-100 overflow-hidden">
+      {/* Main Image Display (Swipeable on mobile) */}
+      <div
+        className="relative aspect-4/3 bg-gray-100 overflow-hidden"
+        onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+        onTouchEnd={(e) => {
+          if (touchStartX === null || gallery.length <= 1) return;
+          const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+          const delta = endX - touchStartX;
+          if (delta < -40) {
+            setSelectedImageIndex((prev) => (prev + 1) % gallery.length);
+          } else if (delta > 40) {
+            setSelectedImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+          }
+          setTouchStartX(null);
+        }}
+      >
         <img
-          src={gallery[selectedImageIndex] || selectedProduct.image}
+          src={gallery[safeImageIndex] || selectedProduct.image}
           alt={selectedProduct.name}
           className="w-full h-full object-cover transition-all duration-300"
         />
+        {gallery.length > 1 && (
+          <span className="absolute bottom-3 right-3 px-2.5 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold">
+            {safeImageIndex + 1} / {gallery.length}
+          </span>
+        )}
         <button
           onClick={() => toggleWishlist(selectedProduct.id)}
           className="absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-xs text-gray-700 hover:text-brand-500 shadow-md active:scale-90 transition-transform"
@@ -100,30 +126,39 @@ export const ProductDetailScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Thumbnail Carousel */}
-      <div className="px-4 py-3 flex gap-2.5 overflow-x-auto no-scrollbar border-b border-gray-100">
-        {gallery.map((img, idx) => (
-          <button
-            key={idx}
-            onClick={() => setSelectedImageIndex(idx)}
-            className={`w-16 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
-              selectedImageIndex === idx
-                ? 'border-brand-500 scale-102 shadow-xs'
-                : 'border-gray-200 opacity-70 hover:opacity-100'
-            }`}
-          >
-            <img src={img} alt="Thumbnail" className="w-full h-full object-cover" />
-          </button>
-        ))}
-      </div>
+      {/* Thumbnail Carousel (only shown when multiple images exist) */}
+      {gallery.length > 1 && (
+        <div className="px-4 py-3 flex gap-2.5 overflow-x-auto no-scrollbar border-b border-gray-100">
+          {gallery.map((img, idx) => (
+            <button
+              key={idx}
+              onClick={() => setSelectedImageIndex(idx)}
+              className={`w-16 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                safeImageIndex === idx
+                  ? 'border-brand-500 scale-102 shadow-xs'
+                  : 'border-gray-200 opacity-70 hover:opacity-100'
+              }`}
+            >
+              <img src={img} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="p-4 space-y-4">
-        {/* Title & Price Header matching Screen 5 */}
+        {/* Title & Price Header */}
         <div>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
-              {selectedProduct.category}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
+                {selectedProduct.category}
+              </span>
+              {selectedProduct.companyBrand && (
+                <span className="text-[11px] font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded-md">
+                  {selectedProduct.companyBrand}
+                </span>
+              )}
+            </div>
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                 selectedProduct.stockStatus === 'In Stock'
@@ -133,7 +168,7 @@ export const ProductDetailScreen: React.FC = () => {
                   : 'bg-red-50 text-red-600'
               }`}
             >
-              ● {selectedProduct.stockStatus} ({selectedProduct.availableStockSqFt} Sq.ft left)
+              ● Available Stock: {selectedProduct.availableStockSqFt} Sq. Ft.
             </span>
           </div>
 
@@ -157,30 +192,18 @@ export const ProductDetailScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Product Details Specs Table from Screen 5 */}
+        {/* Product Details Specs Table */}
         <div className="bg-slate-50 rounded-2xl p-3.5 border border-gray-100">
           <h3 className="font-bold text-xs text-gray-900 mb-2.5 uppercase tracking-wider">
             Product Details
           </h3>
           <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between py-1 border-b border-gray-200/60">
-              <span className="text-gray-500">• Type</span>
-              <span className="font-bold text-gray-800">{selectedProduct.type}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-gray-200/60">
-              <span className="text-gray-500">• Finish</span>
-              <span className="font-bold text-gray-800">{selectedProduct.finish}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-gray-200/60">
-              <span className="text-gray-500">• Thickness</span>
-              <span className="font-bold text-gray-800">{selectedProduct.thickness}</span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-gray-200/60">
-              <span className="text-gray-500">• Usage</span>
-              <span className="font-bold text-gray-800 text-right max-w-[200px]">
-                {selectedProduct.usage}
-              </span>
-            </div>
+            {getProductSpecEntries(selectedProduct).map((spec) => (
+              <div key={spec.label} className="flex justify-between py-1 border-b border-gray-200/60">
+                <span className="text-gray-500">• {spec.label}</span>
+                <span className="font-bold text-gray-800 text-right max-w-[200px]">{spec.value}</span>
+              </div>
+            ))}
           </div>
         </div>
 

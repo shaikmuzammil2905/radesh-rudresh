@@ -16,7 +16,12 @@ import {
   ExternalLink,
   ChevronDown,
 } from 'lucide-react';
-import { Product, ProductCategory, StockStatus } from '@/types';
+import { Product, ProductCategory, ProductSpecConfig, StockStatus } from '@/types';
+import {
+  DEFAULT_PRODUCT_SPEC_CONFIG,
+  getMergedProductSpecConfig,
+  calculateTileTotalSqFt,
+} from '@/lib/productSpecs';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -50,6 +55,7 @@ export default function AdminProductsPage() {
   // Delete Confirmation State
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [specConfig, setSpecConfig] = useState<ProductSpecConfig>(DEFAULT_PRODUCT_SPEC_CONFIG);
 
   const fetchProducts = async () => {
     try {
@@ -67,6 +73,14 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     fetchProducts();
+    fetch('/api/cms/settings', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.settings) {
+          setSpecConfig(getMergedProductSpecConfig(data.settings));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const showToast = (msg: string) => {
@@ -482,48 +496,184 @@ export default function AdminProductsPage() {
 
                 <div>
                   <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Available Stock (Sq.Ft)
+                    {editProduct.category === 'Tiles' ? 'Total Available Area (Sq.Ft)' : 'Available Stock (Sq.Ft)'}
                   </label>
                   <input
                     type="number"
-                    value={editProduct.availableStockSqFt || ''}
+                    readOnly={editProduct.category === 'Tiles'}
+                    value={
+                      editProduct.category === 'Tiles' &&
+                      editProduct.boxCoverageSqFt !== undefined &&
+                      editProduct.availableBoxes !== undefined
+                        ? calculateTileTotalSqFt(editProduct.availableBoxes, editProduct.boxCoverageSqFt)
+                        : (editProduct.availableStockSqFt ?? '')
+                    }
                     onChange={(e) =>
                       setEditProduct({ ...editProduct, availableStockSqFt: Number(e.target.value) })
                     }
                     placeholder="e.g., 5000"
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-500 font-medium text-gray-900"
+                    className={`w-full px-3 py-2 border border-gray-200 rounded-xl font-medium text-gray-900 focus:outline-none focus:border-brand-500 ${
+                      editProduct.category === 'Tiles' ? 'bg-emerald-50 font-bold text-emerald-900' : 'bg-gray-50 focus:bg-white'
+                    }`}
                   />
                 </div>
               </div>
 
-              {/* Finish & Thickness */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Surface Finish
-                  </label>
-                  <input
-                    type="text"
-                    value={editProduct.finish || ''}
-                    onChange={(e) => setEditProduct({ ...editProduct, finish: e.target.value })}
-                    placeholder="e.g., Mirror Polished, Honed, Leather Finish"
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-500 font-medium text-gray-900"
-                  />
+              {editProduct.category === 'Tiles' ? (
+                <div className="p-4 bg-slate-50 rounded-2xl border border-gray-200 space-y-3">
+                  <div className="font-bold text-gray-800 uppercase tracking-wider text-[11px]">
+                    Tiles Specifications
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Company / Brand</label>
+                      <select
+                        value={editProduct.companyBrand || ''}
+                        onChange={(e) => setEditProduct({ ...editProduct, companyBrand: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      >
+                        <option value="">Select Brand</option>
+                        {specConfig.tileBrands.map((b) => (
+                          <option key={b} value={b}>{b}</option>
+                        ))}
+                        {editProduct.companyBrand && !specConfig.tileBrands.includes(editProduct.companyBrand) && (
+                          <option value={editProduct.companyBrand}>{editProduct.companyBrand}</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Tile Size</label>
+                      <select
+                        value={editProduct.tileSize || ''}
+                        onChange={(e) => setEditProduct({ ...editProduct, tileSize: e.target.value, thickness: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      >
+                        <option value="">Select Size</option>
+                        {specConfig.tileSizes.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                        {editProduct.tileSize && !specConfig.tileSizes.includes(editProduct.tileSize) && (
+                          <option value={editProduct.tileSize}>{editProduct.tileSize}</option>
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">1 Box Coverage (Sq. Ft.)</label>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        value={editProduct.boxCoverageSqFt ?? ''}
+                        onChange={(e) => {
+                          const cov = Number(e.target.value);
+                          const boxes = Number(editProduct.availableBoxes ?? 0);
+                          setEditProduct({
+                            ...editProduct,
+                            boxCoverageSqFt: cov,
+                            availableStockSqFt: calculateTileTotalSqFt(boxes, cov),
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Available Boxes</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={editProduct.availableBoxes ?? ''}
+                        onChange={(e) => {
+                          const boxes = Number(e.target.value);
+                          const cov = Number(editProduct.boxCoverageSqFt ?? 0);
+                          setEditProduct({
+                            ...editProduct,
+                            availableBoxes: boxes,
+                            availableStockSqFt: calculateTileTotalSqFt(boxes, cov),
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Pieces Per Box</label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={editProduct.piecesPerBox ?? ''}
+                        onChange={(e) => setEditProduct({ ...editProduct, piecesPerBox: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Type</label>
+                      <select
+                        value={editProduct.tileType || editProduct.type || ''}
+                        onChange={(e) => setEditProduct({ ...editProduct, tileType: e.target.value, type: e.target.value, finish: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      >
+                        <option value="">Select Type</option>
+                        {specConfig.tileTypes.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                        {(editProduct.tileType || editProduct.type) && !specConfig.tileTypes.includes(editProduct.tileType || editProduct.type || '') && (
+                          <option value={editProduct.tileType || editProduct.type}>{editProduct.tileType || editProduct.type}</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Tile Type / Quality</label>
+                      <select
+                        value={editProduct.tileQuality || ''}
+                        onChange={(e) => setEditProduct({ ...editProduct, tileQuality: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl font-medium text-gray-900"
+                      >
+                        <option value="">Select Quality</option>
+                        {specConfig.tileQualities.map((q) => (
+                          <option key={q} value={q}>{q}</option>
+                        ))}
+                        {editProduct.tileQuality && !specConfig.tileQualities.includes(editProduct.tileQuality) && (
+                          <option value={editProduct.tileQuality}>{editProduct.tileQuality}</option>
+                        )}
+                      </select>
+                    </div>
+                  </div>
                 </div>
+              ) : (
+                /* Finish & Thickness */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      Surface Finish
+                    </label>
+                    <input
+                      type="text"
+                      value={editProduct.finish || ''}
+                      onChange={(e) => setEditProduct({ ...editProduct, finish: e.target.value })}
+                      placeholder="e.g., Mirror Polished, Honed, Leather Finish"
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-500 font-medium text-gray-900"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
-                    Slab Thickness
-                  </label>
-                  <input
-                    type="text"
-                    value={editProduct.thickness || ''}
-                    onChange={(e) => setEditProduct({ ...editProduct, thickness: e.target.value })}
-                    placeholder="e.g., 18mm - 20mm"
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-500 font-medium text-gray-900"
-                  />
+                  <div>
+                    <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                      Slab Thickness
+                    </label>
+                    <input
+                      type="text"
+                      value={editProduct.thickness || ''}
+                      onChange={(e) => setEditProduct({ ...editProduct, thickness: e.target.value })}
+                      placeholder="e.g., 18mm - 20mm"
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-brand-500 font-medium text-gray-900"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* AWS S3 Image Upload Field */}
               <ImageUploadField

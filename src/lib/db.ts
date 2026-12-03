@@ -36,6 +36,7 @@ import {
 } from '@/data/mockData';
 import { query, isDatabaseTemporarilyUnavailable } from '@/lib/postgres';
 import { getJsonFromS3, putJsonToS3, isS3Configured } from '@/lib/s3';
+import { DEFAULT_PRODUCT_SPEC_CONFIG, calculateTileTotalSqFt } from '@/lib/productSpecs';
 
 interface CMSDatabase {
   products: Product[];
@@ -297,6 +298,7 @@ const INITIAL_SETTINGS: SiteSettings = {
     youtube: 'https://youtube.com/@radheshrudresh',
     linkedin: 'https://linkedin.com/company/radhesh-rudresh',
   },
+  productSpecConfig: DEFAULT_PRODUCT_SPEC_CONFIG,
 };
 
 const INITIAL_AUDIT_LOGS: AuditLog[] = [
@@ -652,6 +654,19 @@ function mapProductRow(row: any): Product {
     reviewedAt: row.reviewed_at || features.reviewedAt || undefined,
     publishedAt: row.published_at || features.publishedAt || undefined,
     updatedAt: row.updated_at || features.updatedAt || undefined,
+    companyBrand: features.companyBrand || undefined,
+    tileSize: features.tileSize || undefined,
+    boxCoverageSqFt: features.boxCoverageSqFt !== undefined ? Number(features.boxCoverageSqFt) : undefined,
+    availableBoxes: features.availableBoxes !== undefined ? Number(features.availableBoxes) : undefined,
+    piecesPerBox: features.piecesPerBox !== undefined ? Number(features.piecesPerBox) : undefined,
+    tileType: features.tileType || undefined,
+    tileQuality: features.tileQuality || undefined,
+    material: features.material || undefined,
+    colorDesign: features.colorDesign || undefined,
+    shape: features.shape || undefined,
+    application: Array.isArray(features.application) ? features.application : undefined,
+    totalPiecesInStock: features.totalPiecesInStock !== undefined ? Number(features.totalPiecesInStock) : undefined,
+    categorySpecs: features.categorySpecs || undefined,
   };
 }
 
@@ -829,6 +844,14 @@ export async function saveProduct(product: Product): Promise<Product> {
   product.adminFinalPrice = Number(adminPrice.toFixed(2));
   product.pricePerSqFt = product.adminFinalPrice; // Customer-facing price
 
+  if (
+    product.category === 'Tiles' &&
+    product.boxCoverageSqFt !== undefined &&
+    product.availableBoxes !== undefined
+  ) {
+    product.availableStockSqFt = calculateTileTotalSqFt(product.availableBoxes, product.boxCoverageSqFt);
+  }
+
   const nowIso = new Date().toISOString();
   const featuresData = {
     vendorId: product.vendorId || undefined,
@@ -838,6 +861,24 @@ export async function saveProduct(product: Product): Promise<Product> {
     finish: product.finish,
     thickness: product.thickness,
     usage: product.usage,
+    companyBrand: product.companyBrand || undefined,
+    tileSize: product.tileSize || undefined,
+    boxCoverageSqFt: product.boxCoverageSqFt !== undefined ? Number(product.boxCoverageSqFt) : undefined,
+    availableBoxes: product.availableBoxes !== undefined ? Number(product.availableBoxes) : undefined,
+    piecesPerBox: product.piecesPerBox !== undefined ? Number(product.piecesPerBox) : undefined,
+    tileType: product.tileType || undefined,
+    tileQuality: product.tileQuality || undefined,
+    material: product.material || undefined,
+    colorDesign: product.colorDesign || undefined,
+    shape: product.shape || undefined,
+    application: Array.isArray(product.application) ? product.application : undefined,
+    totalPiecesInStock:
+      product.totalPiecesInStock !== undefined
+        ? Number(product.totalPiecesInStock)
+        : (product.availableBoxes !== undefined && product.piecesPerBox !== undefined
+            ? Number(product.availableBoxes) * Number(product.piecesPerBox)
+            : undefined),
+    categorySpecs: product.categorySpecs || undefined,
     featured: Boolean(product.featured),
     bestSeller: Boolean(product.bestSeller),
     published: Boolean(product.published),

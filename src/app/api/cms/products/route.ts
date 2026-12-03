@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getProducts, saveProduct, deleteProduct, savePriceHistory, getPriceHistory } from '@/lib/db';
+import { calculateTileTotalSqFt } from '@/lib/productSpecs';
 import { Product, ProductApprovalStatus } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -69,6 +70,104 @@ function sanitizeForVendor(p: Product): Product {
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
 };
+
+function parseCategorySpecsPayload(
+  body: Record<string, any>,
+  category: string,
+  existing?: Product
+): {
+  error?: string;
+  companyBrand?: string;
+  tileSize?: string;
+  boxCoverageSqFt?: number;
+  availableBoxes?: number;
+  piecesPerBox?: number;
+  tileType?: string;
+  tileQuality?: string;
+  material?: string;
+  colorDesign?: string;
+  shape?: string;
+  application?: string[];
+  totalPiecesInStock?: number;
+  categorySpecs?: Record<string, string | number | string[]>;
+  availableStockSqFt: number;
+} {
+  if (category === 'Tiles') {
+    const companyBrand = String(body.companyBrand ?? existing?.companyBrand ?? '').trim();
+    const tileSize = String(body.tileSize ?? existing?.tileSize ?? '').trim();
+    const tileType = String(body.tileType ?? body.type ?? existing?.tileType ?? existing?.type ?? '').trim();
+    const tileQuality = String(body.tileQuality ?? existing?.tileQuality ?? '').trim();
+    const material = String(body.material ?? existing?.material ?? '').trim() || undefined;
+    const colorDesign = String(body.colorDesign ?? existing?.colorDesign ?? '').trim() || undefined;
+    const shape = String(body.shape ?? existing?.shape ?? '').trim() || undefined;
+    const application = Array.isArray(body.application)
+      ? body.application.map((a: any) => String(a).trim()).filter(Boolean)
+      : existing?.application;
+
+    const boxCoverageSqFt = Number(body.boxCoverageSqFt ?? existing?.boxCoverageSqFt);
+    const availableBoxes = Number(body.availableBoxes ?? existing?.availableBoxes);
+    const piecesPerBox = Number(body.piecesPerBox ?? existing?.piecesPerBox);
+
+    if (!companyBrand) return { error: 'Company / Brand is required for Tiles', availableStockSqFt: 0 };
+    if (!tileSize) return { error: 'Tile Size is required for Tiles', availableStockSqFt: 0 };
+    if (!Number.isFinite(boxCoverageSqFt) || boxCoverageSqFt <= 0) {
+      return { error: '1 Box Coverage (Sq. Ft.) must be greater than 0', availableStockSqFt: 0 };
+    }
+    if (!Number.isFinite(availableBoxes) || availableBoxes < 0) {
+      return { error: 'Available Boxes cannot be negative', availableStockSqFt: 0 };
+    }
+    if (!Number.isFinite(piecesPerBox) || piecesPerBox <= 0) {
+      return { error: 'Pieces Per Box must be greater than 0', availableStockSqFt: 0 };
+    }
+    if (!tileType) return { error: 'Finish / Surface Type is required for Tiles', availableStockSqFt: 0 };
+    if (!tileQuality) return { error: 'Tile Type / Grade is required for Tiles', availableStockSqFt: 0 };
+
+    const totalSqFt = calculateTileTotalSqFt(availableBoxes, boxCoverageSqFt);
+    const totalPiecesInStock = Math.round(availableBoxes * piecesPerBox);
+    return {
+      companyBrand,
+      tileSize,
+      boxCoverageSqFt,
+      availableBoxes,
+      piecesPerBox,
+      tileType,
+      tileQuality,
+      material,
+      colorDesign,
+      shape,
+      application,
+      totalPiecesInStock,
+      categorySpecs: {
+        companyBrand,
+        tileSize,
+        boxCoverageSqFt,
+        availableBoxes,
+        totalSqFt,
+        piecesPerBox,
+        totalPiecesInStock,
+        tileType,
+        tileQuality,
+        ...(material ? { material } : {}),
+        ...(colorDesign ? { colorDesign } : {}),
+        ...(shape ? { shape } : {}),
+        ...(application && application.length > 0 ? { application } : {}),
+      },
+      availableStockSqFt: totalSqFt,
+    };
+  }
+
+  const rawStock =
+    body.availableStockSqFt !== undefined
+      ? Number(body.availableStockSqFt)
+      : (existing?.availableStockSqFt ?? 1000);
+  if (!Number.isFinite(rawStock) || rawStock < 0) {
+    return { error: 'Available Stock cannot be negative', availableStockSqFt: 0 };
+  }
+  return {
+    availableStockSqFt: rawStock,
+    categorySpecs: body.categorySpecs ?? existing?.categorySpecs,
+  };
+}
 
 export async function GET(req: Request) {
   try {
@@ -231,6 +330,12 @@ export async function POST(req: Request) {
       }
     }
 
+    const category = body.category || 'Marble';
+    const specResult = parseCategorySpecsPayload(body, category);
+    if (specResult.error) {
+      return NextResponse.json({ success: false, message: specResult.error }, { status: 400 });
+    }
+
     const commPercent = Number(body.commissionPercent || 8);
     const commAmount = Math.round((finalAdminPrice * commPercent) / 100);
 
@@ -238,21 +343,35 @@ export async function POST(req: Request) {
       id,
       vendorId: vendorId || undefined,
       name: body.name,
-      category: body.category || 'Marble',
+      category,
       pricePerSqFt: finalAdminPrice,
       adminFinalPrice: finalAdminPrice,
       vendorPrice: submittedPrice,
       vendorBasePrice: submittedPrice,
       rating: Number(body.rating) || 4.8,
       reviewCount: Number(body.reviewCount) || 12,
-      stockStatus: body.stockStatus || 'In Stock',
-      availableStockSqFt: Number(body.availableStockSqFt) || 1000,
+      stockStatus:
+        specResult.availableStockSqFt <= 0 ? 'Out of Stock' : (body.stockStatus || 'In Stock'),
+      availableStockSqFt: specResult.availableStockSqFt,
       vendorName: body.vendorName || (isVendorSubmission ? 'Vendor Partner' : 'Radhesh & Rudresh Quarry Division'),
       vendorLocation: body.vendorLocation || 'Hyderabad',
-      type: body.type || 'Natural Stone',
-      finish: body.finish || 'Polished High Gloss',
-      thickness: body.thickness || '18mm - 20mm',
+      type: specResult.tileType || body.type || 'Natural Stone',
+      finish: body.finish || (category === 'Tiles' ? (specResult.tileType || 'Glazed') : 'Polished High Gloss'),
+      thickness: body.thickness || (category === 'Tiles' ? (specResult.tileSize || '') : '18mm - 20mm'),
       usage: body.usage || 'Flooring, Countertops, Wall Cladding',
+      companyBrand: specResult.companyBrand,
+      tileSize: specResult.tileSize,
+      boxCoverageSqFt: specResult.boxCoverageSqFt,
+      availableBoxes: specResult.availableBoxes,
+      piecesPerBox: specResult.piecesPerBox,
+      tileType: specResult.tileType,
+      tileQuality: specResult.tileQuality,
+      material: specResult.material,
+      colorDesign: specResult.colorDesign,
+      shape: specResult.shape,
+      application: specResult.application,
+      totalPiecesInStock: specResult.totalPiecesInStock,
+      categorySpecs: specResult.categorySpecs,
       description: body.description || '',
       image: body.image || '/assets/prod_italian_white_grand.png',
       galleryImages:
@@ -374,6 +493,12 @@ export async function PATCH(req: Request) {
         return NextResponse.json({ success: false, message: 'Valid positive price is required' }, { status: 400 });
       }
 
+      const nextCategory = body.category || existing.category;
+      const specResult = parseCategorySpecsPayload(body, nextCategory, existing);
+      if (specResult.error) {
+        return NextResponse.json({ success: false, message: specResult.error }, { status: 400 });
+      }
+
       const newStatus: ProductApprovalStatus =
         existing.approvalStatus === 'Changes Requested' || existing.approvalStatus === 'Rejected'
           ? 'Pending'
@@ -382,22 +507,29 @@ export async function PATCH(req: Request) {
       const updatedVendorProduct: Product = {
         ...existing,
         name: body.name || existing.name,
-        category: body.category || existing.category,
+        category: nextCategory,
         description: body.description !== undefined ? body.description : existing.description,
         image: body.image || existing.image,
         galleryImages: body.galleryImages || existing.galleryImages,
-        type: body.type || existing.type,
-        finish: body.finish || existing.finish,
-        thickness: body.thickness || existing.thickness,
+        type: specResult.tileType || body.type || existing.type,
+        finish: body.finish || (nextCategory === 'Tiles' ? (specResult.tileType || existing.finish) : existing.finish),
+        thickness: body.thickness || (nextCategory === 'Tiles' ? (specResult.tileSize || existing.thickness) : existing.thickness),
         usage: body.usage || existing.usage,
-        availableStockSqFt:
-          body.availableStockSqFt !== undefined ? Number(body.availableStockSqFt) : existing.availableStockSqFt,
-        stockStatus:
-          body.availableStockSqFt !== undefined
-            ? Number(body.availableStockSqFt) > 0
-              ? 'In Stock'
-              : 'Out of Stock'
-            : existing.stockStatus,
+        companyBrand: nextCategory === 'Tiles' ? specResult.companyBrand : undefined,
+        tileSize: nextCategory === 'Tiles' ? specResult.tileSize : undefined,
+        boxCoverageSqFt: nextCategory === 'Tiles' ? specResult.boxCoverageSqFt : undefined,
+        availableBoxes: nextCategory === 'Tiles' ? specResult.availableBoxes : undefined,
+        piecesPerBox: nextCategory === 'Tiles' ? specResult.piecesPerBox : undefined,
+        tileType: nextCategory === 'Tiles' ? specResult.tileType : undefined,
+        tileQuality: nextCategory === 'Tiles' ? specResult.tileQuality : undefined,
+        material: nextCategory === 'Tiles' ? specResult.material : undefined,
+        colorDesign: nextCategory === 'Tiles' ? specResult.colorDesign : undefined,
+        shape: nextCategory === 'Tiles' ? specResult.shape : undefined,
+        application: nextCategory === 'Tiles' ? specResult.application : undefined,
+        totalPiecesInStock: nextCategory === 'Tiles' ? specResult.totalPiecesInStock : undefined,
+        categorySpecs: specResult.categorySpecs,
+        availableStockSqFt: specResult.availableStockSqFt,
+        stockStatus: specResult.availableStockSqFt > 0 ? 'In Stock' : 'Out of Stock',
         vendorPrice: newVPrice,
         vendorBasePrice: newVPrice,
         // Preserve adminFinalPrice untouched
@@ -503,26 +635,53 @@ export async function PATCH(req: Request) {
       body.commissionPercent !== undefined ? Number(body.commissionPercent) : (existing.commissionPercent || 8);
     const commAmount = Math.round((newAdminPrice * commPercent) / 100);
 
+    const nextAdminCategory = body.category || existing.category;
+    const nextBoxCoverage =
+      body.boxCoverageSqFt !== undefined ? Number(body.boxCoverageSqFt) : existing.boxCoverageSqFt;
+    const nextAvailableBoxes =
+      body.availableBoxes !== undefined ? Number(body.availableBoxes) : existing.availableBoxes;
+    const nextAdminStock =
+      nextAdminCategory === 'Tiles' && nextBoxCoverage !== undefined && nextAvailableBoxes !== undefined
+        ? calculateTileTotalSqFt(nextAvailableBoxes, nextBoxCoverage)
+        : body.availableStockSqFt !== undefined
+        ? Number(body.availableStockSqFt)
+        : existing.availableStockSqFt;
+
     const updatedProduct: Product = {
       ...existing,
       name: body.name || existing.name,
-      category: body.category || existing.category,
+      category: nextAdminCategory,
       description: body.description !== undefined ? body.description : existing.description,
       image: body.image || existing.image,
       galleryImages: body.galleryImages || existing.galleryImages,
-      type: body.type || existing.type,
+      type: body.tileType || body.type || existing.type,
       finish: body.finish || existing.finish,
       thickness: body.thickness || existing.thickness,
       usage: body.usage || existing.usage,
+      companyBrand: body.companyBrand !== undefined ? body.companyBrand : existing.companyBrand,
+      tileSize: body.tileSize !== undefined ? body.tileSize : existing.tileSize,
+      boxCoverageSqFt: nextBoxCoverage,
+      availableBoxes: nextAvailableBoxes,
+      piecesPerBox: body.piecesPerBox !== undefined ? Number(body.piecesPerBox) : existing.piecesPerBox,
+      tileType: body.tileType !== undefined ? body.tileType : existing.tileType,
+      tileQuality: body.tileQuality !== undefined ? body.tileQuality : existing.tileQuality,
+      material: body.material !== undefined ? body.material : existing.material,
+      colorDesign: body.colorDesign !== undefined ? body.colorDesign : existing.colorDesign,
+      shape: body.shape !== undefined ? body.shape : existing.shape,
+      application: body.application !== undefined ? body.application : existing.application,
+      totalPiecesInStock:
+        nextAdminCategory === 'Tiles' && nextAvailableBoxes !== undefined && (body.piecesPerBox !== undefined || existing.piecesPerBox !== undefined)
+          ? Math.round(nextAvailableBoxes * Number(body.piecesPerBox ?? existing.piecesPerBox))
+          : existing.totalPiecesInStock,
+      categorySpecs: body.categorySpecs !== undefined ? body.categorySpecs : existing.categorySpecs,
       pricePerSqFt: newAdminPrice,
       adminFinalPrice: newAdminPrice,
       vendorPrice: vendorPrice,
       vendorBasePrice: vendorPrice,
       commissionPercent: commPercent,
       commissionAmount: commAmount,
-      availableStockSqFt:
-        body.availableStockSqFt !== undefined ? Number(body.availableStockSqFt) : existing.availableStockSqFt,
-      stockStatus: body.stockStatus || existing.stockStatus,
+      availableStockSqFt: nextAdminStock,
+      stockStatus: body.stockStatus || (nextAdminStock <= 0 ? 'Out of Stock' : existing.stockStatus),
       approvalStatus: nextApprovalStatus,
       published: nextPublished,
       adminFeedback,

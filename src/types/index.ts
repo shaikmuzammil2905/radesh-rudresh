@@ -65,6 +65,20 @@ export interface Product {
   publishedAt?: string | null;
   updatedAt?: string | null;
   priceHistory?: ProductPriceHistory[];
+  // Category-specific structured specifications (e.g., Tiles)
+  companyBrand?: string;
+  tileSize?: string;
+  boxCoverageSqFt?: number;
+  availableBoxes?: number;
+  piecesPerBox?: number;
+  tileType?: string;
+  tileQuality?: string;
+  material?: string;
+  colorDesign?: string;
+  shape?: string;
+  application?: string[];
+  totalPiecesInStock?: number;
+  categorySpecs?: Record<string, string | number | string[]>;
 }
 
 export type WorkerCategory = 
@@ -336,6 +350,14 @@ export interface SiteSettings {
     youtube: string;
     linkedin: string;
   };
+  productSpecConfig?: ProductSpecConfig;
+}
+
+export interface ProductSpecConfig {
+  tileBrands: string[];
+  tileSizes: string[];
+  tileTypes: string[];
+  tileQualities: string[];
 }
 
 export interface AuditLog {

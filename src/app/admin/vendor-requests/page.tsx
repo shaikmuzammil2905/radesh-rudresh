@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Product, ProductApprovalStatus, ProductPriceHistory } from '@/types';
+import { getProductSpecEntries } from '@/lib/productSpecs';
 
 type FilterTab = 'All' | 'Pending' | 'Under Review' | 'Approved' | 'Published' | 'Rejected' | 'Changes Requested';
 
@@ -387,6 +388,11 @@ export default function VendorRequestsAdminPage() {
                         <span className="px-2 py-0.5 rounded-md font-semibold bg-gray-100 text-gray-700 text-[10.5px]">
                           {p.category}
                         </span>
+                        {p.category === 'Tiles' && (p.companyBrand || p.tileSize) && (
+                          <div className="text-[10px] text-gray-500 mt-1">
+                            {[p.companyBrand, p.tileSize, p.tileQuality].filter(Boolean).join(' • ')}
+                          </div>
+                        )}
                       </td>
 
                       {/* Vendor Price */}
@@ -546,24 +552,16 @@ export default function VendorRequestsAdminPage() {
 
             {/* Specifications & Description */}
             <div className="space-y-2 text-xs">
-              <div className="font-bold text-gray-700 uppercase tracking-wider text-[10px]">Specifications</div>
+              <div className="font-bold text-gray-700 uppercase tracking-wider text-[10px]">
+                Product Specifications ({selectedProduct.category})
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-700">
-                <div className="p-2 bg-slate-50 rounded-lg">
-                  <span className="text-[10px] text-gray-400 block">Finish</span>
-                  <strong className="text-gray-800">{selectedProduct.finish || 'Polished'}</strong>
-                </div>
-                <div className="p-2 bg-slate-50 rounded-lg">
-                  <span className="text-[10px] text-gray-400 block">Thickness</span>
-                  <strong className="text-gray-800">{selectedProduct.thickness || '18-20mm'}</strong>
-                </div>
-                <div className="p-2 bg-slate-50 rounded-lg">
-                  <span className="text-[10px] text-gray-400 block">Type</span>
-                  <strong className="text-gray-800">{selectedProduct.type || 'Natural Stone'}</strong>
-                </div>
-                <div className="p-2 bg-slate-50 rounded-lg">
-                  <span className="text-[10px] text-gray-400 block">Usage</span>
-                  <strong className="text-gray-800 truncate block">{selectedProduct.usage || 'Flooring, Walls'}</strong>
-                </div>
+                {getProductSpecEntries(selectedProduct).map((spec) => (
+                  <div key={spec.label} className="p-2.5 bg-slate-50 rounded-xl border border-gray-100">
+                    <span className="text-[10px] text-gray-400 block">{spec.label}</span>
+                    <strong className="text-gray-900">{spec.value}</strong>
+                  </div>
+                ))}
               </div>
 
               {selectedProduct.description && (

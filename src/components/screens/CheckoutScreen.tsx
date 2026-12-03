@@ -13,6 +13,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { getProductSpecEntries } from '@/lib/productSpecs';
 import { Header } from '../common/Header';
 import confetti from 'canvas-confetti';
 
@@ -274,6 +275,16 @@ export const CheckoutScreen: React.FC = () => {
                   <div>
                     <span className="font-bold text-gray-900 block line-clamp-1">{item.product.name}</span>
                     <span className="text-[10px] text-gray-500">{item.areaSqFt} Sq.ft @ ₹{item.product.pricePerSqFt}</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {getProductSpecEntries(item.product).slice(0, 5).map((spec) => (
+                        <span
+                          key={spec.label}
+                          className="text-[9px] bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded"
+                        >
+                          {spec.label}: {spec.value}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
                 <span className="font-black text-gray-900">
