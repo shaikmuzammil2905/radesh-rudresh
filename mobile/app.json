@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Radhesh & Rudresh",
+    "slug": "radhesh-rudresh",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.radheshrudi.app"
+    },
+    "android": {
+      "package": "com.radheshrudi.app",
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#ec4899"
+        }
+      ]
+    ],
+    "extra": {
+      "apiBaseUrl": "https://radesh-rudresh.vercel.app"
+    }
+  }
+}

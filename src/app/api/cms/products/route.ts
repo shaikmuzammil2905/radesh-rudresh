@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getProducts, saveProduct, deleteProduct, savePriceHistory, getPriceHistory } from '@/lib/db';
 import { calculateTileTotalSqFt } from '@/lib/productSpecs';
+import { sendExpoPushNotification } from '@/lib/expoPush';
 import { Product, ProductApprovalStatus } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -716,6 +717,15 @@ export async function PATCH(req: Request) {
       revalidatePath('/admin/vendor-requests');
       revalidatePath('/vendor/products');
     } catch {}
+
+    if (action === 'publish' || action === 'approve_publish') {
+      sendExpoPushNotification({
+        title: 'New Product Live!',
+        body: `${saved.name} (${saved.category}) is now available at ₹${saved.adminFinalPrice}/Sq.Ft.`,
+        type: 'offer',
+        data: { referenceId: saved.id },
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, product: saved });
   } catch (err: any) {

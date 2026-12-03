@@ -10,6 +10,7 @@ import {
   updateOrderLiveLocation,
 } from '@/lib/db';
 import { OrderStatus } from '@/types';
+import { sendExpoPushNotification } from '@/lib/expoPush';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -77,6 +78,12 @@ export async function POST(req: Request) {
     const body = await req.json();
     if (body.type === 'booking') {
       const saved = await saveBooking(body.booking);
+      sendExpoPushNotification({
+        title: 'Worker Booking Confirmed',
+        body: `Your booking for ${saved?.workerName || 'Artisan'} (${saved?.category || 'Service'}) has been placed.`,
+        type: 'booking',
+        data: { referenceId: saved?.id },
+      }).catch(() => {});
       try {
         revalidatePath('/admin/orders');
         revalidatePath('/admin/dashboard');
@@ -84,6 +91,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, booking: saved });
     } else {
       const saved = await saveOrder(body.order);
+      sendExpoPushNotification({
+        title: 'Order Placed Successfully',
+        body: `Order ${saved?.id || ''} for ₹${saved?.totalAmount?.toLocaleString('en-IN') || ''} has been received.`,
+        type: 'order',
+        data: { referenceId: saved?.id },
+      }).catch(() => {});
       try {
         revalidatePath('/admin/orders');
         revalidatePath('/admin/dashboard');
@@ -160,6 +173,13 @@ export async function PATCH(req: Request) {
       revalidatePath('/admin/orders');
       revalidatePath('/admin/dashboard');
     } catch {}
+
+    sendExpoPushNotification({
+      title: `Order ${updated.status}`,
+      body: `Order ${updated.id} is now "${updated.status}".`,
+      type: 'order',
+      data: { referenceId: updated.id },
+    }).catch(() => {});
 
     return NextResponse.json({ success: true, order: updated }, { headers: NO_STORE_HEADERS });
   } catch (err: any) {
