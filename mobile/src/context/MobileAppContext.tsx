@@ -38,7 +38,36 @@ export interface AuthActionResult {
   user?: AppUser;
 }
 
-const DEFAULT_USERS: AppUser[] = [];
+const DEFAULT_USERS: AppUser[] = [
+  {
+    id: 'admin-super-1',
+    role: 'admin',
+    name: 'Super Admin',
+    emailOrPhone: 'admin@radheshrudresh.com',
+    password: 'admin123',
+    status: 'approved',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+const DEFAULT_NOTIFICATIONS: AppNotification[] = [
+  {
+    id: 'notif-default-1',
+    title: 'Welcome to Radhesh & Rudresh',
+    message: 'Direct quarry Italian Marbles, Granite & Master Artisans ready for your site.',
+    type: 'system',
+    timestamp: new Date().toISOString(),
+    read: false,
+  },
+  {
+    id: 'notif-default-2',
+    title: 'Master Artisans Available',
+    message: 'Verified tile fitters and marble polishers are available for site visits.',
+    type: 'booking',
+    timestamp: new Date().toISOString(),
+    read: false,
+  },
+];
 
 interface MobileAppContextType {
   apiBaseUrl: string;
@@ -99,6 +128,8 @@ interface MobileAppContextType {
   unreadCount: number;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
+  restoreNotifications: () => void;
   addInAppNotification: (n: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void;
   inAppBanner: InAppBanner | null;
   dismissBanner: () => void;
@@ -130,7 +161,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>(DEFAULT_NOTIFICATIONS);
   const [inAppBanner, setInAppBanner] = useState<InAppBanner | null>(null);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
 
@@ -220,9 +251,19 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         if (backendVendors.length > 0 || backendPartners.length > 0) {
           setUsers((prev) => {
-            const backendIds = new Set([...backendVendors, ...backendPartners].map((u) => u.id));
-            const nonBackend = prev.filter((u) => !backendIds.has(u.id) && u.role !== 'vendor' && u.role !== 'worker');
-            const merged = [...backendVendors, ...backendPartners, ...nonBackend];
+            const backendMap = new Map([...backendVendors, ...backendPartners].map((u) => [u.id, u]));
+            const prevById = new Map(prev.map((u) => [u.id, u]));
+            const mergedBackend = [...backendVendors, ...backendPartners].map((bu) => {
+              const local = prevById.get(bu.id);
+              if (!local) return bu;
+              return {
+                ...bu,
+                password: local.password || bu.password,
+                status: local.status === 'approved' ? ('approved' as const) : bu.status,
+              };
+            });
+            const localOnly = prev.filter((u) => !backendMap.has(u.id));
+            const merged = [...mergedBackend, ...localOnly];
             AsyncStorage.setItem('rr_mobile_users', JSON.stringify(merged)).catch(() => {});
             return merged;
           });
@@ -320,10 +361,18 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         if (savedCart) setCart(JSON.parse(savedCart));
         if (savedWish) setWishlist(JSON.parse(savedWish));
-        if (savedNotifs) setNotifications(JSON.parse(savedNotifs));
+        if (savedNotifs !== null) {
+          const parsedNotifs = JSON.parse(savedNotifs);
+          if (Array.isArray(parsedNotifs)) setNotifications(parsedNotifs);
+        } else {
+          setNotifications(DEFAULT_NOTIFICATIONS);
+        }
         if (savedUsers) {
           const parsed: AppUser[] = JSON.parse(savedUsers);
-          if (Array.isArray(parsed) && parsed.length > 0) setUsers(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const hasAdmin = parsed.some((u) => u.role === 'admin');
+            setUsers(hasAdmin ? parsed : [...parsed, ...DEFAULT_USERS]);
+          }
         }
         if (savedSession) {
           const u: AppUser = JSON.parse(savedSession);
@@ -551,6 +600,30 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
+  const clearNotifications = () => {
+    setNotifications((prev) => {
+      if (prev.length > 0) {
+        AsyncStorage.setItem('rr_mobile_notifications_backup', JSON.stringify(prev)).catch(() => {});
+      }
+      AsyncStorage.setItem('rr_mobile_notifications', JSON.stringify([])).catch(() => {});
+      return [];
+    });
+  };
+
+  const restoreNotifications = () => {
+    AsyncStorage.getItem('rr_mobile_notifications_backup')
+      .then((raw) => {
+        const parsed: AppNotification[] = raw ? JSON.parse(raw) : [];
+        const restored = Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_NOTIFICATIONS;
+        setNotifications(restored);
+        AsyncStorage.setItem('rr_mobile_notifications', JSON.stringify(restored)).catch(() => {});
+      })
+      .catch(() => {
+        setNotifications(DEFAULT_NOTIFICATIONS);
+        AsyncStorage.setItem('rr_mobile_notifications', JSON.stringify(DEFAULT_NOTIFICATIONS)).catch(() => {});
+      });
+  };
+
   const sendTestPushNotification = async () => {
     await triggerLocalExpoNotification(
       'Radhesh & Rudresh Alert',
@@ -575,6 +648,53 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const registerUser: MobileAppContextType['registerUser'] = async (input) => {
+    const cleanName = input.name.trim();
+    const cleanIdentifier = input.emailOrPhone.trim();
+    const normalizedId = cleanIdentifier.toLowerCase();
+    const cleanPassword = input.password.trim();
+
+    if (!cleanName || !cleanIdentifier || !cleanPassword) {
+      return { success: false, message: 'Please fill all required fields.' };
+    }
+    if (input.role === 'vendor' && !input.shopName?.trim()) {
+      return { success: false, message: 'Business / Shop Name is required for Vendor registration.' };
+    }
+
+    let latestUsers = users;
+    try {
+      const raw = await AsyncStorage.getItem('rr_mobile_users');
+      if (raw) {
+        const parsed: AppUser[] = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) latestUsers = parsed;
+      }
+    } catch {}
+
+    const duplicate = latestUsers.find(
+      (u) => u.role === input.role && u.emailOrPhone.trim().toLowerCase() === normalizedId
+    );
+    if (duplicate) {
+      return {
+        success: false,
+        message: `An account with this mobile/email already exists for ${input.role}. Please login instead.`,
+      };
+    }
+
+    const pendingApproval = input.role === 'vendor' || input.role === 'worker';
+    let savedUser: AppUser = {
+      ...input,
+      name: cleanName,
+      emailOrPhone: cleanIdentifier,
+      password: cleanPassword,
+      id: `${input.role}-${Date.now()}`,
+      status: pendingApproval ? 'pending' : 'approved',
+      createdAt: new Date().toISOString(),
+    };
+
+    // Persist locally first so registration NEVER fails due to offline/backend issues
+    const initialNextUsers = [savedUser, ...latestUsers];
+    persistUsers(initialNextUsers);
+
+    // Best-effort optional backend sync (never blocks or throws Network Error)
     const base = apiBaseUrl.replace(/\/+$/, '');
     try {
       const res = await fetch(`${base}/api/auth/signup`, {
@@ -582,11 +702,11 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({
           role: input.role,
-          name: input.name,
-          mobile: input.emailOrPhone,
-          email: input.emailOrPhone,
-          emailOrPhone: input.emailOrPhone,
-          password: input.password,
+          name: cleanName,
+          mobile: cleanIdentifier,
+          email: cleanIdentifier,
+          emailOrPhone: cleanIdentifier,
+          password: cleanPassword,
           address: input.address,
           shopName: input.shopName,
           gstNumber: input.gstNumber,
@@ -595,94 +715,174 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ratePerSqFt: input.ratePerSqFt,
         }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        return { success: false, message: data.error || data.message || 'Registration failed.' };
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data?.ok && data?.user?.id) {
+          savedUser = {
+            ...savedUser,
+            id: data.user.id,
+            createdAt: data.user.createdAt || savedUser.createdAt,
+          };
+          persistUsers([savedUser, ...latestUsers]);
+        }
       }
+    } catch {
+      // Optional backend sync failed silently; local registration remains persisted
+    }
 
-      const savedUser: AppUser = {
-        ...input,
-        id: data.user?.id || `${input.role}-${Date.now()}`,
-        status: data.pendingApproval ? 'pending' : 'approved',
-        createdAt: data.user?.createdAt || new Date().toISOString(),
-      };
-
-      const nextUsers = [savedUser, ...users.filter((u) => u.id !== savedUser.id)];
-      persistUsers(nextUsers);
-
-      if (!data.pendingApproval) {
-        setCurrentUser(savedUser);
-        setActivePanel('storefront');
-        AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(savedUser)).catch(() => {});
-        addInAppNotification({
-          title: 'Welcome to Radhesh & Rudresh!',
-          message: `Signed in as ${savedUser.name}.`,
-          type: 'system',
-        });
-        return { success: true, user: savedUser };
-      }
-
+    if (!pendingApproval) {
+      setCurrentUser(savedUser);
+      setActivePanel('storefront');
+      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(savedUser)).catch(() => {});
       addInAppNotification({
-        title: 'Registration Submitted',
-        message: `${input.role === 'vendor' ? 'Vendor' : 'Worker'} application is pending Admin approval.`,
+        title: 'Welcome to Radhesh & Rudresh!',
+        message: `Signed in as ${savedUser.name}.`,
         type: 'system',
       });
-      return { success: true, pendingApproval: true, user: savedUser };
-    } catch {
-      return { success: false, message: 'Network error. Please check your internet connection.' };
+      return { success: true, user: savedUser };
     }
+
+    addInAppNotification({
+      title: 'Registration Submitted',
+      message: `${input.role === 'vendor' ? 'Vendor' : 'Worker'} application for ${savedUser.name} sent to Admin for verification.`,
+      type: 'system',
+    });
+    return {
+      success: true,
+      pendingApproval: true,
+      user: savedUser,
+      message: 'Application submitted! Admin will review and approve your account shortly.',
+    };
   };
 
   const loginUser: MobileAppContextType['loginUser'] = async (emailOrPhone, password, role) => {
+    const cleanIdentifier = emailOrPhone.trim();
+    const normalizedId = cleanIdentifier.toLowerCase();
+    const cleanPassword = password.trim();
+    const targetRole: UserRole = role || 'customer';
+
+    if (!cleanIdentifier || !cleanPassword) {
+      return { success: false, message: 'Please enter both mobile/email and password.' };
+    }
+
+    // Always read freshest persisted users from AsyncStorage
+    let latestUsers = users;
+    try {
+      const raw = await AsyncStorage.getItem('rr_mobile_users');
+      if (raw) {
+        const parsed: AppUser[] = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          latestUsers = parsed;
+        }
+      }
+    } catch {}
+
+    // Ensure Super Admin exists
+    if (!latestUsers.some((u) => u.role === 'admin')) {
+      latestUsers = [...latestUsers, ...DEFAULT_USERS];
+    }
+
+    const localMatch = latestUsers.find(
+      (u) =>
+        u.role === targetRole &&
+        u.emailOrPhone.trim().toLowerCase() === normalizedId &&
+        u.password.trim() === cleanPassword
+    );
+
+    // Best-effort optional backend login check
     const base = apiBaseUrl.replace(/\/+$/, '');
     try {
       const res = await fetch(`${base}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({
-          identifier: emailOrPhone.trim(),
-          password: password.trim(),
-          role: role || 'customer',
+          identifier: cleanIdentifier,
+          password: cleanPassword,
+          role: targetRole,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (!res.ok || !data.ok || !data.user) {
+      if (res.ok && data?.ok && data?.user) {
+        const loggedUser: AppUser = {
+          id: data.user.id,
+          role: data.user.role,
+          name: data.user.name || localMatch?.name || 'User',
+          emailOrPhone: data.user.mobile || data.user.email || cleanIdentifier,
+          password: cleanPassword,
+          status: 'approved',
+          createdAt: data.user.createdAt || new Date().toISOString(),
+          shopName: data.user.shopName || localMatch?.shopName,
+          gstNumber: data.user.gstNumber || localMatch?.gstNumber,
+          specialty: data.user.specialty || localMatch?.specialty,
+          experienceYears: data.user.experienceYears || localMatch?.experienceYears,
+          ratePerSqFt: data.user.ratePerSqFt || localMatch?.ratePerSqFt,
+          address: data.user.address || localMatch?.address,
+        };
+
+        persistUsers([loggedUser, ...latestUsers.filter((u) => u.id !== loggedUser.id)]);
+        setCurrentUser(loggedUser);
+        AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
+        if (loggedUser.role === 'vendor') setActivePanel('vendor');
+        else if (loggedUser.role === 'worker') setActivePanel('worker');
+        else if (loggedUser.role === 'admin') setActivePanel('admin');
+        else setActivePanel('storefront');
+        return { success: true, user: loggedUser };
+      }
+
+      if (res.status === 403 && (data?.code === 'PENDING_APPROVAL' || data?.code === 'REJECTED')) {
+        // If local Admin already approved this exact user, honor local approval
+        if (localMatch && localMatch.status === 'approved') {
+          setCurrentUser(localMatch);
+          AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(localMatch)).catch(() => {});
+          if (localMatch.role === 'vendor') setActivePanel('vendor');
+          else if (localMatch.role === 'worker') setActivePanel('worker');
+          else if (localMatch.role === 'admin') setActivePanel('admin');
+          else setActivePanel('storefront');
+          return { success: true, user: localMatch };
+        }
         return {
           success: false,
           pendingApproval: data.code === 'PENDING_APPROVAL',
           rejected: data.code === 'REJECTED',
-          message: data.error || data.message || 'Invalid credentials.',
+          message: data.error || data.message || 'Account pending Admin approval.',
         };
       }
-
-      const loggedUser: AppUser = {
-        id: data.user.id,
-        role: data.user.role,
-        name: data.user.name || 'User',
-        emailOrPhone: data.user.mobile || data.user.email || emailOrPhone.trim(),
-        password: '',
-        status: 'approved',
-        createdAt: data.user.createdAt || new Date().toISOString(),
-        shopName: data.user.shopName,
-        gstNumber: data.user.gstNumber,
-        specialty: data.user.specialty,
-        experienceYears: data.user.experienceYears,
-        ratePerSqFt: data.user.ratePerSqFt,
-        address: data.user.address,
-      };
-
-      setCurrentUser(loggedUser);
-      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
-      if (loggedUser.role === 'vendor') setActivePanel('vendor');
-      else if (loggedUser.role === 'worker') setActivePanel('worker');
-      else if (loggedUser.role === 'admin') setActivePanel('admin');
-      else setActivePanel('storefront');
-
-      return { success: true, user: loggedUser };
     } catch {
-      return { success: false, message: 'Network error. Unable to reach authentication server.' };
+      // Backend unreachable; seamlessly fall back to local AsyncStorage auth
     }
+
+    if (!localMatch) {
+      return {
+        success: false,
+        message: 'Invalid mobile/email or password for the selected role.',
+      };
+    }
+
+    if (localMatch.status === 'pending' && (localMatch.role === 'vendor' || localMatch.role === 'worker')) {
+      return {
+        success: false,
+        pendingApproval: true,
+        message: 'Your account is Pending Admin Approval. Please wait for Super Admin verification.',
+      };
+    }
+
+    if (localMatch.status === 'rejected') {
+      return {
+        success: false,
+        rejected: true,
+        message: localMatch.rejectionReason || 'Your registration was rejected by Admin.',
+      };
+    }
+
+    setCurrentUser(localMatch);
+    AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(localMatch)).catch(() => {});
+    if (localMatch.role === 'vendor') setActivePanel('vendor');
+    else if (localMatch.role === 'worker') setActivePanel('worker');
+    else if (localMatch.role === 'admin') setActivePanel('admin');
+    else setActivePanel('storefront');
+
+    return { success: true, user: localMatch };
   };
 
   const logoutUser = () => {
@@ -819,6 +1019,8 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         unreadCount,
         markNotificationRead,
         markAllNotificationsRead,
+        clearNotifications,
+        restoreNotifications,
         addInAppNotification,
         inAppBanner,
         dismissBanner: () => setInAppBanner(null),

@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 11, color: '#6b7280', fontWeight: '600' },
   onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   onlineTxt: { fontSize: 12, fontWeight: '800' },
-  listContent: { padding: 14, paddingBottom: 96, gap: 12 },
+  listContent: { padding: 14, paddingBottom: 16, gap: 12 },
   emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 32, alignItems: 'center', gap: 6 },
   emptyText: { fontSize: 12.5, color: '#6b7280' },
   jobCard: {

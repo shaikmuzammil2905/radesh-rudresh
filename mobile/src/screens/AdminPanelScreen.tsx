@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   tabBtnActive: { backgroundColor: '#fff' },
   tabText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
   tabTextActive: { color: '#EC4899', fontWeight: '900' },
-  content: { padding: 12, paddingBottom: 96, gap: 10 },
+  content: { padding: 12, paddingBottom: 16, gap: 10 },
   emptyBox: {
     backgroundColor: '#fff',
     borderRadius: 16,

@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
   catPillActive: { backgroundColor: '#EC4899', borderColor: '#EC4899' },
   catPillText: { fontSize: 12, fontWeight: '700', color: '#475569' },
   catPillTextActive: { color: '#fff' },
-  gridContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 96 },
+  gridContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   countText: { fontSize: 11.5, color: '#64748B', fontWeight: '600', marginBottom: 10 },
   emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 36, alignItems: 'center', gap: 8 },
   emptyText: { fontSize: 13, color: '#64748B', fontWeight: '600' },

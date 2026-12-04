@@ -297,7 +297,7 @@ export const HomeScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { padding: 16, paddingBottom: 96 },
+  content: { padding: 16, paddingBottom: 16 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

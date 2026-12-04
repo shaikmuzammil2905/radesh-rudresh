@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   },
   statVal: { fontSize: 18, fontWeight: '900', color: '#111827' },
   statLbl: { fontSize: 10.5, color: '#6b7280', fontWeight: '700', marginTop: 2 },
-  listContent: { padding: 12, paddingBottom: 96, gap: 10 },
+  listContent: { padding: 12, paddingBottom: 16, gap: 10 },
   emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 32, alignItems: 'center', gap: 6 },
   emptyText: { fontSize: 12.5, color: '#6b7280' },
   prodCard: {

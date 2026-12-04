@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   tabBtnActive: { backgroundColor: '#fff' },
   tabText: { fontSize: 12, fontWeight: '700', color: '#6b7280' },
   tabTextActive: { color: '#ec4899', fontWeight: '900' },
-  content: { padding: 16, paddingBottom: 96, gap: 12 },
+  content: { padding: 16, paddingBottom: 16, gap: 12 },
   emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 32, alignItems: 'center' },
   emptyText: { fontSize: 13, color: '#6b7280', fontWeight: '600' },
   card: {

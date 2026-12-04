@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchInput: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#111827' },
-  listContent: { padding: 16, paddingBottom: 96, gap: 12 },
+  listContent: { padding: 16, paddingBottom: 16, gap: 12 },
   card: {
     flexDirection: 'row',
     gap: 12,
