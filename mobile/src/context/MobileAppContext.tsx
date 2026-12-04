@@ -697,33 +697,60 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // Best-effort optional backend sync (never blocks or throws Network Error)
     const base = apiBaseUrl.replace(/\/+$/, '');
     try {
-      const res = await fetch(`${base}/api/auth/signup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        body: JSON.stringify({
-          role: input.role,
-          name: cleanName,
-          mobile: cleanIdentifier,
-          email: cleanIdentifier,
-          emailOrPhone: cleanIdentifier,
-          password: cleanPassword,
-          address: input.address,
-          shopName: input.shopName,
-          gstNumber: input.gstNumber,
-          specialty: input.specialty,
-          experienceYears: input.experienceYears,
-          ratePerSqFt: input.ratePerSqFt,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data?.ok && data?.user?.id) {
-          savedUser = {
-            ...savedUser,
-            id: data.user.id,
-            createdAt: data.user.createdAt || savedUser.createdAt,
-          };
-          persistUsers([savedUser, ...latestUsers]);
+      if (input.role === 'vendor' || input.role === 'worker') {
+        const isEmail = cleanIdentifier.includes('@');
+        const res = await fetch(`${base}/api/applications/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({
+            applicantType: input.role,
+            fullName: cleanName,
+            email: isEmail ? cleanIdentifier : '',
+            phone: isEmail ? '' : cleanIdentifier,
+            password: cleanPassword,
+            applicationData: {
+              businessName: input.shopName,
+              shopName: input.shopName,
+              gstNumber: input.gstNumber,
+              city: input.address || 'Hyderabad',
+              category: input.specialty || 'Marble Fitter',
+              skill: input.specialty || 'Marble & Tile Artisan',
+              experienceYears: input.experienceYears || 5,
+              ratePerDay: (input.ratePerSqFt || 45) * 20,
+            },
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.applicationId) {
+            savedUser = { ...savedUser, id: data.applicationId };
+            persistUsers([savedUser, ...latestUsers]);
+          }
+        }
+      } else {
+        const res = await fetch(`${base}/api/auth/signup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({
+            role: input.role,
+            name: cleanName,
+            mobile: cleanIdentifier,
+            email: cleanIdentifier,
+            emailOrPhone: cleanIdentifier,
+            password: cleanPassword,
+            address: input.address,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.ok && data?.user?.id) {
+            savedUser = {
+              ...savedUser,
+              id: data.user.id,
+              createdAt: data.user.createdAt || savedUser.createdAt,
+            };
+            persistUsers([savedUser, ...latestUsers]);
+          }
         }
       }
     } catch {
