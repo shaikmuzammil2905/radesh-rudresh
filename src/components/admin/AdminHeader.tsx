@@ -44,17 +44,69 @@ export const AdminHeader: React.FC<HeaderProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [pendingUsers, setPendingUsers] = useState<PlatformUser[]>([]);
+  const [serverNotifs, setServerNotifs] = useState<{ id: string; title: string; time: string; desc: string }[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    const syncPending = () => {
+    const syncLocal = () => {
       setPendingUsers(
         getAllPlatformUsers().filter(
           (u) => (u.role === 'vendor' || u.role === 'worker') && u.status === 'pending'
         )
       );
     };
-    syncPending();
-    return subscribePlatformUsers(syncPending);
+    const fetchServerApprovals = async () => {
+      try {
+        const res = await fetch('/api/admin/approvals?status=pending&limit=10', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.counts) {
+            const totalP =
+              (data.counts.pendingVendors || 0) +
+              (data.counts.pendingWorkers || 0) +
+              (data.counts.pendingProducts || 0);
+            setPendingCount(totalP);
+            const items: { id: string; title: string; time: string; desc: string }[] = [
+              ...(data.vendors || []).slice(0, 4).map((v: any) => ({
+                id: v.id,
+                title: 'Pending Vendor Approval',
+                time: new Date(v.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                desc: `${v.applicationData?.businessName || v.fullName} (${v.phone || v.email})`,
+              })),
+              ...(data.workers || []).slice(0, 4).map((w: any) => ({
+                id: w.id,
+                title: 'Pending Worker Approval',
+                time: new Date(w.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                desc: `${w.fullName} (${w.applicationData?.category || 'Artisan'})`,
+              })),
+              ...(data.products || []).slice(0, 3).map((p: any) => ({
+                id: p.id,
+                title: 'Pending Product Review',
+                time: 'New',
+                desc: `${p.name} by ${p.vendorName || 'Vendor'}`,
+              })),
+            ];
+            setServerNotifs(items);
+          }
+        }
+      } catch {}
+    };
+
+    syncLocal();
+    fetchServerApprovals();
+    const unsubLocal = subscribePlatformUsers(syncLocal);
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource('/api/events?role=admin');
+      ['vendor.registered', 'worker.registered', 'product.submitted', 'application:created', 'application:updated'].forEach(
+        (ev) => es?.addEventListener(ev, fetchServerApprovals)
+      );
+    } catch {}
+
+    return () => {
+      unsubLocal();
+      es?.close();
+    };
   }, []);
 
   const handleToggle = () => {
@@ -65,18 +117,19 @@ export const AdminHeader: React.FC<HeaderProps> = ({
     }
   };
 
-  const notifications = [
-    ...pendingUsers.map((u) => ({
-      id: u.id,
-      title: u.role === 'vendor' ? 'Pending Vendor Approval' : 'Pending Worker Approval',
-      time: u.submittedAt,
-      desc:
-        u.role === 'vendor'
-          ? `${u.businessName || u.shopName || u.name} (${u.rawIdentifier}) awaiting KYC approval`
-          : `${u.name} (${u.specialty || 'Artisan'}) awaiting verification`,
-    })),
-    { id: 'sys-1', title: 'Platform Ready', time: 'Live', desc: 'Centralized Approvals Hub synced with registration store' },
-  ];
+  const notifications =
+    serverNotifs.length > 0
+      ? serverNotifs
+      : pendingUsers.map((u) => ({
+          id: u.id,
+          title: u.role === 'vendor' ? 'Pending Vendor Approval' : 'Pending Worker Approval',
+          time: u.submittedAt,
+          desc:
+            u.role === 'vendor'
+              ? `${u.businessName || u.shopName || u.name} (${u.rawIdentifier}) awaiting KYC approval`
+              : `${u.name} (${u.specialty || 'Artisan'}) awaiting verification`,
+        }));
+  const badgeCount = Math.max(pendingCount, pendingUsers.length);
 
   return (
     <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between shadow-2xs">
@@ -204,7 +257,7 @@ export const AdminHeader: React.FC<HeaderProps> = ({
           >
             <Bell className="w-5 h-5" />
             <span className="absolute top-1 right-1 w-4 h-4 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
-              {pendingUsers.length}
+              {badgeCount}
             </span>
           </button>
 
@@ -213,7 +266,7 @@ export const AdminHeader: React.FC<HeaderProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                 <span className="font-bold text-gray-900">Notifications</span>
                 <span className="text-[10px] text-brand-600 font-bold bg-pink-50 px-2 py-0.5 rounded-full">
-                  {pendingUsers.length} Pending
+                  {badgeCount} Pending
                 </span>
               </div>
               <div className="divide-y divide-gray-100 max-h-64 overflow-y-auto">

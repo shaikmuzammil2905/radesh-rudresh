@@ -20,6 +20,24 @@ export default function WorkerLoginPage() {
     setError(null);
 
     try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ identifier: phone, password, role: 'worker' }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && data?.user) {
+        localStorage.setItem('rr_partner_session', JSON.stringify(data.user));
+        router.push('/worker');
+        return;
+      }
+
+      if (res.status === 403 && data?.error) {
+        setError(data.error);
+        return;
+      }
+
       const auth = authenticatePlatformUser(phone, password, 'worker');
       if (auth.ok && auth.user) {
         localStorage.setItem('rr_partner_session', JSON.stringify(auth.user));
@@ -27,27 +45,7 @@ export default function WorkerLoginPage() {
         return;
       }
 
-      if (auth.error && (auth.error.includes('pending') || auth.error.includes('declined'))) {
-        setError(auth.error);
-        return;
-      }
-
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: phone, password, role: 'worker' }),
-      }).catch(() => null);
-
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data.ok && data.user) {
-          localStorage.setItem('rr_partner_session', JSON.stringify(data.user));
-          router.push('/worker');
-          return;
-        }
-      }
-
-      setError(auth.error || 'Invalid Mobile/Email or Password. Use your registered credentials.');
+      setError(data?.error || auth.error || 'Invalid Mobile/Email or Password.');
     } finally {
       setLoading(false);
     }

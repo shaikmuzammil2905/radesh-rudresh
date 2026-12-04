@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getProducts, saveProduct, deleteProduct, savePriceHistory, getPriceHistory } from '@/lib/db';
+import { getProducts, saveProduct, deleteProduct, savePriceHistory, getPriceHistory, addNotification, addApprovalHistory } from '@/lib/db';
 import { calculateTileTotalSqFt } from '@/lib/productSpecs';
 import { sendExpoPushNotification } from '@/lib/expoPush';
+import { publishRealtimeEvent } from '@/lib/realtime';
 import { Product, ProductApprovalStatus } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -393,6 +394,24 @@ export async function POST(req: Request) {
 
     const saved = await saveProduct(product);
 
+    if (isVendorSubmission) {
+      await addNotification({
+        targetRole: 'admin',
+        eventType: 'product.submitted',
+        title: 'New Product Pending Approval',
+        message: `${saved.vendorName || 'Vendor'} submitted "${saved.name}" (${saved.category}) for approval.`,
+        referenceId: saved.id,
+      });
+      publishRealtimeEvent({
+        event: 'product.submitted',
+        entityType: 'product',
+        entityId: saved.id,
+        status: 'pending',
+        title: 'New Product Submitted',
+        message: `${saved.vendorName || 'Vendor'} submitted "${saved.name}" for review.`,
+      });
+    }
+
     await savePriceHistory({
       id: `ph-${Date.now()}`,
       productId: id,
@@ -718,13 +737,88 @@ export async function PATCH(req: Request) {
       revalidatePath('/vendor/products');
     } catch {}
 
-    if (action === 'publish' || action === 'approve_publish') {
-      sendExpoPushNotification({
-        title: 'New Product Live!',
-        body: `${saved.name} (${saved.category}) is now available at ₹${saved.adminFinalPrice}/Sq.Ft.`,
-        type: 'offer',
-        data: { referenceId: saved.id },
-      }).catch(() => {});
+    if (action === 'publish' || action === 'approve_publish' || action === 'approve') {
+      await addApprovalHistory({
+        applicationId: saved.id,
+        entityType: 'product',
+        adminId: 'admin-super-1',
+        adminName: 'Super Admin',
+        action: 'approved',
+      });
+      await addNotification({
+        targetRole: 'vendor',
+        targetUserId: saved.vendorId,
+        eventType: 'product.approved',
+        title: 'Product Approved!',
+        message: `Your product "${saved.name}" has been approved and published.`,
+        referenceId: saved.id,
+      });
+      publishRealtimeEvent({
+        event: 'product.approved',
+        entityType: 'product',
+        entityId: saved.id,
+        status: 'approved',
+        title: 'Product Approved',
+        message: `"${saved.name}" was approved.`,
+      });
+      if (action === 'publish' || action === 'approve_publish') {
+        sendExpoPushNotification({
+          title: 'New Product Live!',
+          body: `${saved.name} (${saved.category}) is now available at ₹${saved.adminFinalPrice}/Sq.Ft.`,
+          type: 'offer',
+          data: { referenceId: saved.id },
+        }).catch(() => {});
+      }
+    } else if (action === 'reject') {
+      await addApprovalHistory({
+        applicationId: saved.id,
+        entityType: 'product',
+        adminId: 'admin-super-1',
+        adminName: 'Super Admin',
+        action: 'rejected',
+        reason: saved.adminFeedback || undefined,
+      });
+      await addNotification({
+        targetRole: 'vendor',
+        targetUserId: saved.vendorId,
+        eventType: 'product.rejected',
+        title: 'Product Rejected',
+        message: saved.adminFeedback || `"${saved.name}" was rejected.`,
+        referenceId: saved.id,
+      });
+      publishRealtimeEvent({
+        event: 'product.rejected',
+        entityType: 'product',
+        entityId: saved.id,
+        status: 'rejected',
+        title: 'Product Rejected',
+        message: `"${saved.name}" was rejected.`,
+      });
+    } else if (action === 'request_changes') {
+      await addApprovalHistory({
+        applicationId: saved.id,
+        entityType: 'product',
+        adminId: 'admin-super-1',
+        adminName: 'Super Admin',
+        action: 'changes_requested',
+        reason: saved.adminFeedback || undefined,
+      });
+      await addNotification({
+        targetRole: 'vendor',
+        targetUserId: saved.vendorId,
+        eventType: 'product.changes_requested',
+        title: 'Product Changes Requested',
+        message: saved.adminFeedback || `Changes requested on "${saved.name}".`,
+        referenceId: saved.id,
+      });
+      publishRealtimeEvent({
+        event: 'product.changes_requested',
+        entityType: 'product',
+        entityId: saved.id,
+        status: 'changes_requested',
+        title: 'Product Changes Requested',
+        message: `Changes requested on "${saved.name}".`,
+      });
     }
 
     return NextResponse.json({ success: true, product: saved });

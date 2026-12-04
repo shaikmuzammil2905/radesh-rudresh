@@ -33,6 +33,25 @@ export default function PartnerLoginPage() {
     const loginPass = customPass || password;
 
     try {
+      const authRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ identifier: loginPhone, password: loginPass, role: 'worker' }),
+      });
+
+      const authData = await authRes.json().catch(() => null);
+      if (authRes.ok && authData?.ok && authData?.user) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('rr_partner_session', JSON.stringify(authData.user));
+        }
+        router.push('/partner/dashboard');
+        return;
+      }
+
+      if (authRes.status === 403 && authData?.error) {
+        throw new Error(authData.error);
+      }
+
       const auth = authenticatePlatformUser(loginPhone, loginPass, 'worker');
       if (auth.ok && auth.user) {
         if (typeof window !== 'undefined') {
@@ -41,26 +60,8 @@ export default function PartnerLoginPage() {
         router.push('/partner/dashboard');
         return;
       }
-      if (auth.error && (auth.error.includes('pending') || auth.error.includes('declined'))) {
-        throw new Error(auth.error);
-      }
 
-      const res = await fetch('/api/partner/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: loginPhone, password: loginPass }),
-      });
-
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.message || auth.error || 'Login failed');
-      }
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('rr_partner_session', JSON.stringify(data.partner));
-      }
-
-      router.push('/partner/dashboard');
+      throw new Error(authData?.error || auth.error || 'Invalid credentials');
     } catch (err: any) {
       setErrorMsg(err.message || 'Login error');
     } finally {

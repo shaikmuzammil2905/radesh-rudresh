@@ -38,6 +38,64 @@ import { query, isDatabaseTemporarilyUnavailable } from '@/lib/postgres';
 import { getJsonFromS3, putJsonToS3, isS3Configured } from '@/lib/s3';
 import { DEFAULT_PRODUCT_SPEC_CONFIG, calculateTileTotalSqFt } from '@/lib/productSpecs';
 
+export interface PlatformApplication {
+  id: string;
+  applicantType: 'vendor' | 'worker';
+  fullName: string;
+  email: string;
+  phone: string;
+  applicationData: Record<string, any>;
+  documentUrls: string[];
+  status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'changes_requested';
+  userId?: string;
+  rejectionReason?: string;
+  requestedChanges?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApprovalHistoryRecord {
+  id: string;
+  applicationId: string;
+  entityType: 'vendor' | 'worker' | 'product';
+  adminId: string;
+  adminName: string;
+  action: 'approved' | 'rejected' | 'changes_requested' | 'resubmitted';
+  reason?: string;
+  createdAt: string;
+}
+
+export interface PlatformNotification {
+  id: string;
+  targetRole: 'admin' | 'vendor' | 'worker' | 'customer';
+  targetUserId?: string;
+  eventType: string;
+  title: string;
+  message: string;
+  referenceId?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface UserAccountRecord {
+  id: string;
+  role: 'admin' | 'vendor' | 'worker' | 'customer';
+  fullName: string;
+  email?: string;
+  phone?: string;
+  passwordHash: string;
+  status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'changes_requested';
+  isApproved: boolean;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  applicationId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface CMSDatabase {
   products: Product[];
   workers: Worker[];
@@ -58,6 +116,10 @@ interface CMSDatabase {
   withdrawals: WithdrawalRequest[];
   settings: SiteSettings;
   auditLogs: AuditLog[];
+  applications?: PlatformApplication[];
+  approvalHistory?: ApprovalHistoryRecord[];
+  notifications?: PlatformNotification[];
+  userAccounts?: UserAccountRecord[];
 }
 
 // Check if PostgreSQL RDS is actively configured and reachable (guards against placeholder values)
@@ -1495,7 +1557,8 @@ export async function getPartners(): Promise<Partner[]> {
       console.warn('PostgreSQL getPartners error, using fallback:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().partners;
+  const db = await loadFallbackDatabaseAsync();
+  return db.partners;
 }
 
 export async function getPartnerById(id: string): Promise<Partner | undefined> {
@@ -1581,7 +1644,7 @@ export async function savePartner(partner: Partner): Promise<Partner> {
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.partners.findIndex((p) => p.id === partner.id);
   if (index >= 0) {
     db.partners[index] = partner;
@@ -1589,7 +1652,7 @@ export async function savePartner(partner: Partner): Promise<Partner> {
     partner.id = partner.id || `partner-${Date.now()}`;
     db.partners.unshift(partner);
   }
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return partner;
 }
 
@@ -1606,11 +1669,13 @@ export async function updatePartnerStatus(
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const partner = db.partners.find((p) => p.id === id);
   if (!partner) return null;
   partner.status = status;
-  saveFallbackDatabase(db);
+  if (status === 'Approved') partner.verified = true;
+  if (status === 'Suspended') partner.verified = false;
+  await saveFallbackDatabaseAsync(db);
   return partner;
 }
 
@@ -1647,7 +1712,8 @@ export async function getVendors(): Promise<Vendor[]> {
       console.warn('PostgreSQL getVendors error, using fallback:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().vendors;
+  const db = await loadFallbackDatabaseAsync();
+  return db.vendors;
 }
 
 export async function saveVendor(vendor: Vendor): Promise<Vendor> {
@@ -1689,7 +1755,7 @@ export async function saveVendor(vendor: Vendor): Promise<Vendor> {
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const index = db.vendors.findIndex((v) => v.id === vendor.id);
   if (index >= 0) {
     db.vendors[index] = vendor;
@@ -1697,7 +1763,7 @@ export async function saveVendor(vendor: Vendor): Promise<Vendor> {
     vendor.id = vendor.id || `vend-${Date.now()}`;
     db.vendors.unshift(vendor);
   }
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return vendor;
 }
 
@@ -1724,12 +1790,12 @@ export async function updateVendorStatus(
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   const vendor = db.vendors.find((v) => v.id === id);
   if (!vendor) return null;
   vendor.status = status;
   if (kycStatus) vendor.kycStatus = kycStatus;
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return vendor;
 }
 
@@ -1972,7 +2038,8 @@ export async function getSettings(): Promise<SiteSettings> {
       console.warn('PostgreSQL getSettings error, using fallback:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().settings;
+  const db = await loadFallbackDatabaseAsync();
+  return db.settings;
 }
 
 export async function updateSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
@@ -1994,9 +2061,9 @@ export async function updateSettings(settings: Partial<SiteSettings>): Promise<S
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   db.settings = { ...db.settings, ...settings };
-  saveFallbackDatabase(db);
+  await saveFallbackDatabaseAsync(db);
   return db.settings;
 }
 
@@ -2017,7 +2084,8 @@ export async function getAuditLogs(): Promise<AuditLog[]> {
       console.warn('PostgreSQL getAuditLogs error, using fallback:', (err as any).message);
     }
   }
-  return loadFallbackDatabase().auditLogs;
+  const db = await loadFallbackDatabaseAsync();
+  return db.auditLogs;
 }
 
 export async function addAuditLog(action: string, details: string, user: string = 'Admin'): Promise<AuditLog> {
@@ -2041,10 +2109,10 @@ export async function addAuditLog(action: string, details: string, user: string 
     }
   }
 
-  const db = loadFallbackDatabase();
+  const db = await loadFallbackDatabaseAsync();
   db.auditLogs.unshift(log);
-  if (db.auditLogs.length > 100) db.auditLogs.pop();
-  saveFallbackDatabase(db);
+  db.auditLogs = db.auditLogs.slice(0, 200);
+  await saveFallbackDatabaseAsync(db);
   return log;
 }
 
@@ -2269,4 +2337,248 @@ export async function updateWithdrawalStatus(
   withdrawal.updatedAt = new Date().toISOString();
   await saveFallbackDatabaseAsync(db);
   return withdrawal;
+}
+
+// ==========================================
+// UNIFIED PLATFORM APPLICATIONS, USER ACCOUNTS, APPROVAL HISTORY & NOTIFICATIONS
+// ==========================================
+
+export async function getApplications(filter?: {
+  applicantType?: 'vendor' | 'worker';
+  status?: string;
+}): Promise<PlatformApplication[]> {
+  const db = await loadFallbackDatabaseAsync();
+  let list = Array.isArray(db.applications) ? [...db.applications] : [];
+
+  // Also synthesize any pending vendors/partners that were created directly via legacy endpoints
+  const appIds = new Set(list.map((a) => a.id));
+  for (const v of db.vendors || []) {
+    if (!appIds.has(v.id) && (v.status === 'Pending' || v.kycStatus === 'Pending')) {
+      list.push({
+        id: v.id,
+        applicantType: 'vendor',
+        fullName: v.name,
+        email: v.email || '',
+        phone: v.phone || '',
+        applicationData: {
+          businessName: v.businessName,
+          businessType: v.businessType,
+          gstNumber: v.gstNumber,
+          location: v.location,
+          city: v.city,
+          state: v.state,
+        },
+        documentUrls: v.kycDocUrl ? [v.kycDocUrl] : [],
+        status: 'pending',
+        createdAt: v.joinedDate || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+  for (const p of db.partners || []) {
+    if (!appIds.has(p.id) && (p.status === 'Pending' || !p.verified)) {
+      list.push({
+        id: p.id,
+        applicantType: 'worker',
+        fullName: p.name,
+        email: p.email || '',
+        phone: p.phone || '',
+        applicationData: {
+          category: p.category,
+          skill: p.skill,
+          city: p.city,
+          serviceArea: p.serviceArea,
+          experienceYears: p.experienceYears,
+          ratePerDay: p.ratePerDay,
+        },
+        documentUrls: p.idProofUrl ? [p.idProofUrl] : [],
+        status: 'pending',
+        createdAt: p.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (filter?.applicantType) {
+    list = list.filter((a) => a.applicantType === filter.applicantType);
+  }
+  if (filter?.status && filter.status !== 'all') {
+    list = list.filter((a) => a.status === filter.status);
+  }
+  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function getApplicationById(id: string): Promise<PlatformApplication | null> {
+  const apps = await getApplications();
+  return apps.find((a) => a.id === id) || null;
+}
+
+export async function saveApplication(app: PlatformApplication): Promise<PlatformApplication> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.applications)) db.applications = [];
+  const idx = db.applications.findIndex((a) => a.id === app.id);
+  if (idx >= 0) {
+    db.applications[idx] = { ...app, updatedAt: new Date().toISOString() };
+  } else {
+    db.applications.unshift(app);
+  }
+  await saveFallbackDatabaseAsync(db);
+  return app;
+}
+
+export async function updateApplicationStatus(
+  id: string,
+  status: PlatformApplication['status'],
+  meta?: {
+    approvedBy?: string;
+    rejectionReason?: string;
+    requestedChanges?: string;
+  }
+): Promise<PlatformApplication | null> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.applications)) db.applications = [];
+  let app = db.applications.find((a) => a.id === id);
+
+  if (!app) {
+    const v = (db.vendors || []).find((x) => x.id === id);
+    const p = (db.partners || []).find((x) => x.id === id);
+    if (v) {
+      app = {
+        id: v.id,
+        applicantType: 'vendor',
+        fullName: v.name,
+        email: v.email,
+        phone: v.phone,
+        applicationData: { businessName: v.businessName, gstNumber: v.gstNumber, city: v.city, location: v.location },
+        documentUrls: v.kycDocUrl ? [v.kycDocUrl] : [],
+        status: 'pending',
+        createdAt: v.joinedDate || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      db.applications.unshift(app);
+    } else if (p) {
+      app = {
+        id: p.id,
+        applicantType: 'worker',
+        fullName: p.name,
+        email: p.email,
+        phone: p.phone,
+        applicationData: { category: p.category, skill: p.skill, city: p.city, experienceYears: p.experienceYears },
+        documentUrls: p.idProofUrl ? [p.idProofUrl] : [],
+        status: 'pending',
+        createdAt: p.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      db.applications.unshift(app);
+    }
+  }
+
+  if (!app) return null;
+  app.status = status;
+  app.updatedAt = new Date().toISOString();
+  if (status === 'approved') {
+    app.approvedBy = meta?.approvedBy || 'Super Admin';
+    app.approvedAt = new Date().toISOString();
+    app.rejectionReason = undefined;
+    app.requestedChanges = undefined;
+  } else if (status === 'rejected') {
+    app.rejectionReason = meta?.rejectionReason || 'Did not meet verification requirements.';
+  } else if (status === 'changes_requested') {
+    app.requestedChanges = meta?.requestedChanges || 'Please update your KYC details and resubmit.';
+  }
+
+  await saveFallbackDatabaseAsync(db);
+  return app;
+}
+
+export async function getApprovalHistory(applicationId?: string): Promise<ApprovalHistoryRecord[]> {
+  const db = await loadFallbackDatabaseAsync();
+  const history = Array.isArray(db.approvalHistory) ? db.approvalHistory : [];
+  if (applicationId) return history.filter((h) => h.applicationId === applicationId);
+  return history;
+}
+
+export async function addApprovalHistory(record: Omit<ApprovalHistoryRecord, 'id' | 'createdAt'>): Promise<ApprovalHistoryRecord> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.approvalHistory)) db.approvalHistory = [];
+  const item: ApprovalHistoryRecord = {
+    ...record,
+    id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+  };
+  db.approvalHistory.unshift(item);
+  db.approvalHistory = db.approvalHistory.slice(0, 500);
+  await saveFallbackDatabaseAsync(db);
+  return item;
+}
+
+export async function getNotifications(filter?: {
+  targetRole?: string;
+  targetUserId?: string;
+}): Promise<PlatformNotification[]> {
+  const db = await loadFallbackDatabaseAsync();
+  let list = Array.isArray(db.notifications) ? db.notifications : [];
+  if (filter?.targetRole) {
+    list = list.filter((n) => n.targetRole === filter.targetRole);
+  }
+  if (filter?.targetUserId) {
+    list = list.filter((n) => !n.targetUserId || n.targetUserId === filter.targetUserId);
+  }
+  return list;
+}
+
+export async function addNotification(
+  notif: Omit<PlatformNotification, 'id' | 'createdAt' | 'read'>
+): Promise<PlatformNotification> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.notifications)) db.notifications = [];
+  const item: PlatformNotification = {
+    ...notif,
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  db.notifications.unshift(item);
+  db.notifications = db.notifications.slice(0, 200);
+  await saveFallbackDatabaseAsync(db);
+  return item;
+}
+
+export async function getUserAccounts(): Promise<UserAccountRecord[]> {
+  const db = await loadFallbackDatabaseAsync();
+  return Array.isArray(db.userAccounts) ? db.userAccounts : [];
+}
+
+export async function findUserAccountByIdentifier(
+  identifier: string,
+  role?: UserAccountRecord['role']
+): Promise<UserAccountRecord | null> {
+  const clean = identifier.trim().toLowerCase();
+  const digits = clean.replace(/\D/g, '');
+  const accounts = await getUserAccounts();
+  return (
+    accounts.find((acc) => {
+      if (role && acc.role !== role) return false;
+      const emailMatch = acc.email && acc.email.trim().toLowerCase() === clean;
+      const phoneMatch = acc.phone && acc.phone.trim().toLowerCase() === clean;
+      const digitsMatch =
+        digits.length >= 10 &&
+        acc.phone &&
+        acc.phone.replace(/\D/g, '').endsWith(digits.slice(-10));
+      return Boolean(emailMatch || phoneMatch || digitsMatch);
+    }) || null
+  );
+}
+
+export async function upsertUserAccount(account: UserAccountRecord): Promise<UserAccountRecord> {
+  const db = await loadFallbackDatabaseAsync();
+  if (!Array.isArray(db.userAccounts)) db.userAccounts = [];
+  const idx = db.userAccounts.findIndex((a) => a.id === account.id);
+  if (idx >= 0) {
+    db.userAccounts[idx] = { ...account, updatedAt: new Date().toISOString() };
+  } else {
+    db.userAccounts.unshift(account);
+  }
+  await saveFallbackDatabaseAsync(db);
+  return account;
 }

@@ -59,7 +59,39 @@ export default function VendorRegisterPage() {
 
     setLoading(true);
     try {
-      const regRes = registerPlatformUser({
+      const res = await fetch('/api/applications/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          applicantType: 'vendor',
+          fullName: ownerName.trim() || businessName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password: password.trim(),
+          applicationData: {
+            businessName: businessName.trim(),
+            businessType,
+            gstNumber: gstNumber.trim(),
+            shopName: shopName.trim() || businessName.trim(),
+            shopAddress,
+            location: shopAddress || `${city}, Telangana`,
+            city,
+            state: 'Telangana',
+            bankAccount,
+            ifsc,
+          },
+          documentUrls: [],
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Registration failed.');
+        return;
+      }
+
+      // Also mirror in local authStore for same-browser convenience
+      registerPlatformUser({
         role: 'vendor',
         name: ownerName.trim() || businessName.trim(),
         identifier: phone.trim() || email.trim(),
@@ -72,38 +104,9 @@ export default function VendorRegisterPage() {
         gstNumber: gstNumber.trim(),
       });
 
-      if (!regRes.ok || !regRes.user) {
-        setErrorMsg(regRes.error || 'Registration failed.');
-        setLoading(false);
-        return;
-      }
-
-      const payload = {
-        id: regRes.user.id,
-        name: ownerName.trim() || businessName.trim(),
-        businessName: businessName.trim(),
-        businessType,
-        gstNumber: gstNumber.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        shopName: shopName.trim() || businessName.trim(),
-        shopAddress,
-        city,
-        bankAccount,
-        ifsc,
-        kycStatus: 'Pending',
-        status: 'Pending',
-      };
-
-      fetch('/api/vendor/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
-
       setSubmitted(true);
     } catch {
-      setErrorMsg('Failed to submit registration.');
+      setErrorMsg('Network error submitting registration. Please try again.');
     } finally {
       setLoading(false);
     }

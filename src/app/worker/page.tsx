@@ -24,7 +24,10 @@ export default function WorkerDashboardPage() {
   const [phone, setPhone] = useState('+91 98480 12345');
   const [whatsapp, setWhatsapp] = useState('+91 98480 12345');
 
-  // Load worker contact & photo from localStorage if present
+  const [liveStatus, setLiveStatus] = useState<'approved' | 'pending' | 'rejected' | 'changes_requested'>('approved');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  // Load worker contact & photo from localStorage + live session SSE
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedPhoto = localStorage.getItem('rr_worker_photo');
@@ -36,7 +39,58 @@ export default function WorkerDashboardPage() {
       const savedWa = localStorage.getItem('rr_worker_whatsapp');
       if (savedWa) setWhatsapp(savedWa);
     }
+
+    const syncSession = async () => {
+      try {
+        const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.authenticated && data?.user) {
+            const st = (data.user.status || 'approved') as any;
+            setLiveStatus(st);
+            setStatusMessage(data.user.rejectionReason || data.user.requestedChanges || null);
+            if (data.user.phone) {
+              setPhone(data.user.phone);
+              setWhatsapp(data.user.phone);
+            }
+          }
+        }
+      } catch {}
+    };
+
+    syncSession();
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource('/api/events?role=worker');
+      ['worker.approved', 'worker.rejected', 'worker.changes_requested', 'application:updated'].forEach(
+        (ev) => es?.addEventListener(ev, syncSession)
+      );
+    } catch {}
+    return () => es?.close();
   }, []);
+
+  if (liveStatus !== 'approved') {
+    return (
+      <div className="w-full max-w-xl mx-auto p-6 my-12 bg-white rounded-3xl border border-gray-100 shadow-xl text-center space-y-4">
+        <div className="w-14 h-14 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+          <Clock className="w-7 h-7 text-amber-600" />
+        </div>
+        <h2 className="text-lg font-black text-gray-900 capitalize">
+          Artisan Application {liveStatus.replace('_', ' ')}
+        </h2>
+        <p className="text-xs text-gray-600">
+          {statusMessage ||
+            'Your artisan registration is awaiting Admin approval in Centralized Approvals Hub. This page will unlock automatically once approved.'}
+        </p>
+        <Link
+          href="/worker/login"
+          className="inline-block px-5 py-2.5 bg-brand-500 text-white rounded-xl text-xs font-bold"
+        >
+          Back to Worker Login
+        </Link>
+      </div>
+    );
+  }
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

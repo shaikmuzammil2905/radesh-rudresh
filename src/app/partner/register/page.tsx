@@ -131,7 +131,41 @@ function RegisterFormContent() {
     setErrorMsg(null);
 
     try {
-      const regRes = registerPlatformUser({
+      const res = await fetch('/api/applications/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          applicantType: 'worker',
+          fullName: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password: password.trim() || '123456',
+          applicationData: {
+            type: partnerType,
+            city,
+            serviceArea,
+            photo: photoUrl || (partnerType === 'Rider' ? '/assets/artisan_2.png' : '/assets/artisan_1.png'),
+            category,
+            skill,
+            ratePerDay: Number(ratePerDay) || 800,
+            ratePerHour: Number(ratePerHour) || 120,
+            experienceYears: Number(experienceYears) || 3,
+            about,
+            vehicleType,
+            vehicleNumber,
+            drivingLicenseNumber,
+            maxCapacityTons: Number(maxCapacityTons) || 3.0,
+          },
+          documentUrls: idProofUrl ? [idProofUrl] : [],
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Registration failed');
+      }
+
+      registerPlatformUser({
         role: 'worker',
         name: name.trim(),
         identifier: phone.trim() || email.trim(),
@@ -144,39 +178,6 @@ function RegisterFormContent() {
         dailyRate: Number(ratePerDay) || 800,
         ratePerSqFt: Math.round((Number(ratePerDay) || 800) / 20),
       });
-
-      if (!regRes.ok || !regRes.user) {
-        throw new Error(regRes.error || 'Registration failed');
-      }
-
-      const payload = {
-        id: regRes.user.id,
-        type: partnerType,
-        name,
-        phone,
-        email,
-        password: password || '123456',
-        city,
-        serviceArea,
-        photo: photoUrl || (partnerType === 'Rider' ? '/assets/artisan_2.png' : '/assets/artisan_1.png'),
-        idProofUrl,
-        category,
-        skill,
-        ratePerDay: Number(ratePerDay) || 800,
-        ratePerHour: Number(ratePerHour) || 120,
-        experienceYears: Number(experienceYears) || 3,
-        about,
-        vehicleType,
-        vehicleNumber,
-        drivingLicenseNumber,
-        maxCapacityTons: Number(maxCapacityTons) || 3.0,
-      };
-
-      fetch('/api/partner/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
 
       setSubmittedPending(true);
       setTimeout(() => {

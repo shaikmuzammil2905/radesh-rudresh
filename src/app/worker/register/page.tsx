@@ -52,7 +52,36 @@ export default function WorkerRegisterPage() {
     setError(null);
 
     try {
-      const regRes = registerPlatformUser({
+      const res = await fetch('/api/applications/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          applicantType: 'worker',
+          fullName: formData.name.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          password: formData.password.trim() || '123456',
+          applicationData: {
+            type: 'Worker',
+            city: formData.city.trim(),
+            category: formData.category,
+            skill: formData.skill,
+            experienceYears: Number(formData.experienceYears) || 5,
+            ratePerDay: Number(formData.ratePerDay) || 1200,
+            ratePerHour: Number(formData.ratePerHour) || 350,
+            about: formData.about,
+          },
+          documentUrls: [],
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.message || 'Registration failed. Please try again.');
+        return;
+      }
+
+      registerPlatformUser({
         role: 'worker',
         name: formData.name.trim(),
         identifier: formData.phone.trim() || formData.email.trim(),
@@ -65,22 +94,6 @@ export default function WorkerRegisterPage() {
         dailyRate: Number(formData.ratePerDay) || 1200,
         ratePerSqFt: Math.round((Number(formData.ratePerDay) || 1200) / 20),
       });
-
-      if (!regRes.ok || !regRes.user) {
-        setError(regRes.error || 'Registration failed. Please try again.');
-        setLoading(false);
-        return;
-      }
-
-      fetch('/api/partner/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formData,
-          id: regRes.user.id,
-          type: 'Worker',
-        }),
-      }).catch(() => {});
 
       setSuccess(true);
     } catch (err: any) {
