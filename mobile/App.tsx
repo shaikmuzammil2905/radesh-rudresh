@@ -11,6 +11,8 @@ import { CartCheckoutModal } from './src/screens/CartCheckoutModal';
 import { WorkersScreen, BookWorkerModal } from './src/screens/WorkersScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
+import { VendorPanelScreen } from './src/screens/VendorPanelScreen';
+import { WorkerPanelScreen } from './src/screens/WorkerPanelScreen';
 import { ActiveTab } from './src/types';
 
 const TABS: { id: ActiveTab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -24,10 +26,29 @@ const TABS: { id: ActiveTab; label: string; icon: keyof typeof Ionicons.glyphMap
 const AppShell: React.FC = () => {
   const { activeTab, setActiveTab, modalScreen, setModalScreen, unreadCount, inAppBanner, dismissBanner } =
     useMobileApp();
+  const [role, setRole] = React.useState<'customer' | 'vendor' | 'worker'>('customer');
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
+
+      {/* Top Role Switcher: Customer | Vendor | Worker */}
+      <View style={styles.roleBar}>
+        {(['customer', 'vendor', 'worker'] as const).map((r) => {
+          const active = role === r;
+          return (
+            <TouchableOpacity
+              key={r}
+              onPress={() => setRole(r)}
+              style={[styles.rolePill, active && styles.rolePillActive]}
+            >
+              <Text style={[styles.roleText, active && styles.roleTextActive]}>
+                {r === 'customer' ? 'Customer App' : r === 'vendor' ? 'Vendor Panel' : 'Worker Panel'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
       {/* Live In-App Notification Banner */}
       {inAppBanner && (
@@ -54,42 +75,52 @@ const AppShell: React.FC = () => {
         </TouchableOpacity>
       )}
 
-      {/* Main Active Tab */}
+      {/* Main Active Role / Tab */}
       <View style={{ flex: 1 }}>
-        {activeTab === 'home' && <HomeScreen />}
-        {activeTab === 'products' && <ProductsScreen />}
-        {activeTab === 'workers' && <WorkersScreen />}
-        {activeTab === 'orders' && <OrdersScreen />}
-        {activeTab === 'notifications' && <NotificationsScreen />}
+        {role === 'vendor' ? (
+          <VendorPanelScreen />
+        ) : role === 'worker' ? (
+          <WorkerPanelScreen />
+        ) : (
+          <>
+            {activeTab === 'home' && <HomeScreen />}
+            {activeTab === 'products' && <ProductsScreen />}
+            {activeTab === 'workers' && <WorkersScreen />}
+            {activeTab === 'orders' && <OrdersScreen />}
+            {activeTab === 'notifications' && <NotificationsScreen />}
+          </>
+        )}
       </View>
 
-      {/* Bottom Tab Navigation */}
-      <View style={styles.tabBar}>
-        {TABS.map((t) => {
-          const active = activeTab === t.id;
-          return (
-            <TouchableOpacity
-              key={t.id}
-              onPress={() => setActiveTab(t.id)}
-              style={styles.tabItem}
-            >
-              <View>
-                <Ionicons
-                  name={t.icon}
-                  size={21}
-                  color={active ? '#ec4899' : '#6b7280'}
-                />
-                {t.id === 'notifications' && unreadCount > 0 && (
-                  <View style={styles.tabBadge}>
-                    <Text style={styles.tabBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* Bottom Tab Navigation (Customer App) */}
+      {role === 'customer' && (
+        <View style={styles.tabBar}>
+          {TABS.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <TouchableOpacity
+                key={t.id}
+                onPress={() => setActiveTab(t.id)}
+                style={styles.tabItem}
+              >
+                <View>
+                  <Ionicons
+                    name={t.icon}
+                    size={21}
+                    color={active ? '#ec4899' : '#6b7280'}
+                  />
+                  {t.id === 'notifications' && unreadCount > 0 && (
+                    <View style={styles.tabBadge}>
+                      <Text style={styles.tabBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
 
       {/* Modal Stack for Product Detail, Cart, Checkout, Book Worker */}
       <Modal
@@ -120,6 +151,34 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#fff' },
+  roleBar: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    padding: 4,
+    marginHorizontal: 12,
+    marginTop: 6,
+    marginBottom: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  rolePill: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  rolePillActive: {
+    backgroundColor: '#111827',
+  },
+  roleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4b5563',
+  },
+  roleTextActive: {
+    color: '#fff',
+    fontWeight: '900',
+  },
   banner: {
     position: 'absolute',
     top: 48,

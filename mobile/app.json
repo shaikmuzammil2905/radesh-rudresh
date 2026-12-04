@@ -4,19 +4,32 @@
     "slug": "radhesh-rudresh",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.radheshrudi.app"
     },
     "android": {
       "package": "com.radheshrudi.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "POST_NOTIFICATIONS"
       ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       [
@@ -29,7 +42,7 @@
       "expo-font"
     ],
     "extra": {
-      "apiBaseUrl": "https://radesh-rudresh.vercel.app",
+      "apiBaseUrl": "https://radesh-rudresh-gra1.vercel.app",
       "eas": {
         "projectId": "5f68db9a-8a4e-4efd-b349-a918ad1ffc9c"
       }

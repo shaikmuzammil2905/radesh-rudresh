@@ -73,7 +73,7 @@ export const NotificationsScreen: React.FC = () => {
               onChangeText={setUrlInput}
               autoCapitalize="none"
               style={styles.urlInput}
-              placeholder="https://radesh-rudresh.vercel.app"
+              placeholder="https://radesh-rudresh-gra1.vercel.app"
             />
             <TouchableOpacity style={styles.saveUrlBtn} onPress={handleSaveUrl}>
               <Text style={styles.saveUrlText}>Sync</Text>

@@ -202,7 +202,12 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           AsyncStorage.getItem('rr_mobile_wishlist'),
           AsyncStorage.getItem('rr_mobile_notifications'),
         ]);
-        if (savedUrl) setApiBaseUrlState(savedUrl);
+        if (savedUrl && savedUrl !== 'https://radesh-rudresh.vercel.app') {
+          setApiBaseUrlState(savedUrl);
+        } else if (savedUrl === 'https://radesh-rudresh.vercel.app') {
+          setApiBaseUrlState(DEFAULT_API_BASE_URL);
+          AsyncStorage.setItem('rr_mobile_api_url', DEFAULT_API_BASE_URL).catch(() => {});
+        }
         if (savedCart) setCart(JSON.parse(savedCart));
         if (savedWish) setWishlist(JSON.parse(savedWish));
         if (savedNotifs) setNotifications(JSON.parse(savedNotifs));
