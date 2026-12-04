@@ -39,8 +39,10 @@ export const HomeScreen: React.FC = () => {
     openBookWorker,
     addToCart,
     cart,
-    unreadCount,
     setModalScreen,
+    currentUser,
+    setAuthModalOpen,
+    setAccountMenuOpen,
   } = useMobileApp();
 
   const cartCount = cart.length;
@@ -79,18 +81,26 @@ export const HomeScreen: React.FC = () => {
               </View>
             )}
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => setActiveTab('notifications')}
-            accessibilityLabel="Account and Alerts"
-          >
-            <AppIcon name="user" size={20} color="#0F172A" />
-            {unreadCount > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+
+          {currentUser ? (
+            <TouchableOpacity
+              style={styles.userPillBtn}
+              onPress={() => setAccountMenuOpen(true)}
+            >
+              <AppIcon name="user" size={16} color="#EC4899" />
+              <Text style={styles.userPillText} numberOfLines={1}>
+                {currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.loginPillBtn}
+              onPress={() => setAuthModalOpen(true)}
+            >
+              <AppIcon name="user" size={15} color="#ffffff" />
+              <Text style={styles.loginPillText}>Login</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -313,6 +323,28 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
+  loginPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#EC4899',
+  },
+  loginPillText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  userPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#FDF2F8',
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  userPillText: { color: '#DB2777', fontSize: 11.5, fontWeight: '800' },
   badge: {
     position: 'absolute',
     top: -4,

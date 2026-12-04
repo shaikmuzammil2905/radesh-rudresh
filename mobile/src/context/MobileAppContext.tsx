@@ -11,6 +11,8 @@ import {
   ActiveTab,
   ModalScreen,
   ProductCategory,
+  AppUser,
+  UserRole,
 } from '../types';
 import { DEFAULT_API_BASE_URL } from '../config/api';
 import {
@@ -26,11 +28,70 @@ interface InAppBanner {
   type: AppNotification['type'];
 }
 
+export type ActivePanel = 'storefront' | 'vendor' | 'worker' | 'admin';
+
+export interface AuthActionResult {
+  success: boolean;
+  message?: string;
+  pendingApproval?: boolean;
+  rejected?: boolean;
+  user?: AppUser;
+}
+
+const DEFAULT_USERS: AppUser[] = [
+  {
+    id: 'admin-1',
+    role: 'admin',
+    name: 'Super Admin',
+    emailOrPhone: 'admin@radheshrudresh.com',
+    password: 'admin123',
+    status: 'approved',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'vend-1',
+    role: 'vendor',
+    name: 'Rudresh Stores',
+    shopName: 'Rudresh Stores',
+    emailOrPhone: 'vendor@radheshrudresh.com',
+    password: 'vendor123',
+    gstNumber: '36AAACR1234F1Z8',
+    status: 'approved',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'worker-1',
+    role: 'worker',
+    name: 'Ramesh Vishwakarma',
+    emailOrPhone: 'worker@radheshrudresh.com',
+    password: 'worker123',
+    specialty: 'Italian Marble Laying',
+    experienceYears: 12,
+    ratePerSqFt: 45,
+    available: true,
+    status: 'approved',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
 interface MobileAppContextType {
   apiBaseUrl: string;
   setApiBaseUrl: (url: string) => Promise<void>;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
+  activePanel: ActivePanel;
+  setActivePanel: (panel: ActivePanel) => void;
+  currentUser: AppUser | null;
+  users: AppUser[];
+  authModalOpen: boolean;
+  setAuthModalOpen: (open: boolean) => void;
+  accountMenuOpen: boolean;
+  setAccountMenuOpen: (open: boolean) => void;
+  loginUser: (emailOrPhone: string, password: string, role?: UserRole) => Promise<AuthActionResult>;
+  registerUser: (input: Omit<AppUser, 'id' | 'status' | 'createdAt'>) => Promise<AuthActionResult>;
+  logoutUser: () => void;
+  approveUser: (userId: string) => Promise<void>;
+  rejectUser: (userId: string, reason?: string) => Promise<void>;
   modalScreen: ModalScreen;
   setModalScreen: (m: ModalScreen) => void;
   products: Product[];
@@ -84,6 +145,11 @@ const MobileAppContext = createContext<MobileAppContextType | undefined>(undefin
 export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [apiBaseUrl, setApiBaseUrlState] = useState(DEFAULT_API_BASE_URL);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [activePanel, setActivePanel] = useState<ActivePanel>('storefront');
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [users, setUsers] = useState<AppUser[]>(DEFAULT_USERS);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [modalScreen, setModalScreen] = useState<ModalScreen>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -153,7 +219,30 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (workRes && workRes.ok) {
         const wJson = await workRes.json();
         if (wJson.success && Array.isArray(wJson.workers)) {
-          setWorkers(wJson.workers);
+          const approvedLocalWorkers: Worker[] = users
+            .filter((u) => u.role === 'worker' && u.status === 'approved' && !u.id.startsWith('worker-1'))
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              skill: u.specialty || 'Tile & Marble Fitter',
+              category: 'Tile Fitter',
+              ratePerDay: (u.ratePerSqFt || 45) * 20,
+              ratePerHour: 150,
+              rating: 4.9,
+              reviewCount: 1,
+              experienceYears: u.experienceYears || 5,
+              completedJobs: 0,
+              distanceKm: 2.0,
+              isOnline: u.available !== false,
+              isAvailableNow: u.available !== false,
+              photo: '/assets/artisan_1.png',
+              serviceArea: 'Hyderabad',
+              verified: true,
+              phone: u.emailOrPhone,
+              about: `Verified ${u.specialty || 'Artisan'} with ${u.experienceYears || 5} years experience.`,
+            }));
+          const backendIds = new Set(wJson.workers.map((w: Worker) => w.id));
+          setWorkers([...approvedLocalWorkers.filter((w) => !backendIds.has(w.id)), ...wJson.workers]);
         }
       }
       if (ordRes && ordRes.ok) {
@@ -196,11 +285,13 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     (async () => {
       try {
-        const [savedUrl, savedCart, savedWish, savedNotifs] = await Promise.all([
+        const [savedUrl, savedCart, savedWish, savedNotifs, savedUsers, savedSession] = await Promise.all([
           AsyncStorage.getItem('rr_mobile_api_url'),
           AsyncStorage.getItem('rr_mobile_cart'),
           AsyncStorage.getItem('rr_mobile_wishlist'),
           AsyncStorage.getItem('rr_mobile_notifications'),
+          AsyncStorage.getItem('rr_mobile_users'),
+          AsyncStorage.getItem('rr_mobile_current_user'),
         ]);
         if (savedUrl && savedUrl !== 'https://radesh-rudresh.vercel.app') {
           setApiBaseUrlState(savedUrl);
@@ -211,6 +302,19 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (savedCart) setCart(JSON.parse(savedCart));
         if (savedWish) setWishlist(JSON.parse(savedWish));
         if (savedNotifs) setNotifications(JSON.parse(savedNotifs));
+        if (savedUsers) {
+          const parsed: AppUser[] = JSON.parse(savedUsers);
+          if (Array.isArray(parsed) && parsed.length > 0) setUsers(parsed);
+        }
+        if (savedSession) {
+          const u: AppUser = JSON.parse(savedSession);
+          if (u && u.status === 'approved') {
+            setCurrentUser(u);
+            if (u.role === 'vendor') setActivePanel('vendor');
+            else if (u.role === 'worker') setActivePanel('worker');
+            else if (u.role === 'admin') setActivePanel('admin');
+          }
+        }
       } catch {}
     })();
   }, []);
@@ -446,6 +550,205 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  const persistUsers = (nextUsers: AppUser[]) => {
+    setUsers(nextUsers);
+    AsyncStorage.setItem('rr_mobile_users', JSON.stringify(nextUsers)).catch(() => {});
+  };
+
+  const registerUser: MobileAppContextType['registerUser'] = async (input) => {
+    const identifier = input.emailOrPhone.trim().toLowerCase();
+    const exists = users.find((u) => u.emailOrPhone.trim().toLowerCase() === identifier && u.role === input.role);
+    if (exists) {
+      return { success: false, message: 'An account with this phone/email already exists for this role.' };
+    }
+
+    const isInstant = input.role === 'customer';
+    const newUser: AppUser = {
+      ...input,
+      id: `${input.role}-${Date.now()}`,
+      status: isInstant ? 'approved' : 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextUsers = [newUser, ...users];
+    persistUsers(nextUsers);
+
+    // Sync Vendor or Worker registration to shared backend
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    if (input.role === 'vendor') {
+      fetch(`${base}/api/vendor/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: newUser.id,
+          name: newUser.name,
+          businessName: newUser.shopName || newUser.name,
+          phone: newUser.emailOrPhone,
+          email: newUser.emailOrPhone.includes('@') ? newUser.emailOrPhone : `${newUser.id}@vendor.local`,
+          gstNumber: newUser.gstNumber || 'Pending',
+          location: 'Hyderabad',
+        }),
+      }).catch(() => {});
+    } else if (input.role === 'worker') {
+      fetch(`${base}/api/partner/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: newUser.id,
+          type: 'Worker',
+          name: newUser.name,
+          phone: newUser.emailOrPhone,
+          email: newUser.emailOrPhone.includes('@') ? newUser.emailOrPhone : `${newUser.id}@worker.local`,
+          serviceCategory: newUser.specialty || 'Tile Fitter',
+          experienceYears: newUser.experienceYears || 3,
+          dailyRate: (newUser.ratePerSqFt || 40) * 20,
+          city: 'Hyderabad',
+        }),
+      }).catch(() => {});
+    }
+
+    if (isInstant) {
+      setCurrentUser(newUser);
+      setActivePanel('storefront');
+      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(newUser)).catch(() => {});
+      addInAppNotification({
+        title: 'Welcome to Radhesh & Rudresh!',
+        message: `Signed in as ${newUser.name}.`,
+        type: 'system',
+      });
+      return { success: true, user: newUser };
+    }
+
+    addInAppNotification({
+      title: 'Registration Submitted',
+      message: `${input.role === 'vendor' ? 'Vendor' : 'Worker'} application is pending Admin approval.`,
+      type: 'system',
+    });
+    return { success: true, pendingApproval: true, user: newUser };
+  };
+
+  const loginUser: MobileAppContextType['loginUser'] = async (emailOrPhone, password, role) => {
+    const idClean = emailOrPhone.trim().toLowerCase();
+    const matched = users.find(
+      (u) =>
+        u.emailOrPhone.trim().toLowerCase() === idClean &&
+        u.password === password &&
+        (!role || u.role === role)
+    );
+
+    if (!matched) {
+      return { success: false, message: 'Invalid credentials or role selected.' };
+    }
+    if (matched.status === 'pending') {
+      return {
+        success: false,
+        pendingApproval: true,
+        message: 'Your account is Pending Admin Approval. Please wait for Super Admin verification.',
+      };
+    }
+    if (matched.status === 'rejected') {
+      return {
+        success: false,
+        rejected: true,
+        message: matched.rejectionReason || 'Your registration was declined by Admin.',
+      };
+    }
+
+    setCurrentUser(matched);
+    AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(matched)).catch(() => {});
+    if (matched.role === 'vendor') setActivePanel('vendor');
+    else if (matched.role === 'worker') setActivePanel('worker');
+    else if (matched.role === 'admin') setActivePanel('admin');
+    else setActivePanel('storefront');
+
+    return { success: true, user: matched };
+  };
+
+  const logoutUser = () => {
+    setCurrentUser(null);
+    setActivePanel('storefront');
+    setAccountMenuOpen(false);
+    AsyncStorage.removeItem('rr_mobile_current_user').catch(() => {});
+  };
+
+  const approveUser = async (userId: string) => {
+    const target = users.find((u) => u.id === userId);
+    const nextUsers = users.map((u) => (u.id === userId ? { ...u, status: 'approved' as const } : u));
+    persistUsers(nextUsers);
+
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    if (target?.role === 'vendor') {
+      fetch(`${base}/api/cms/vendors`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: userId, status: 'Active', kycStatus: 'Approved' }),
+      }).catch(() => {});
+    } else if (target?.role === 'worker') {
+      fetch(`${base}/api/cms/partners`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: userId, status: 'Approved' }),
+      }).catch(() => {});
+
+      const newWorker: Worker = {
+        id: target.id,
+        name: target.name,
+        skill: target.specialty || 'Tile & Marble Fitter',
+        category: 'Tile Fitter',
+        ratePerDay: (target.ratePerSqFt || 45) * 20,
+        ratePerHour: 150,
+        rating: 4.9,
+        reviewCount: 1,
+        experienceYears: target.experienceYears || 5,
+        completedJobs: 0,
+        distanceKm: 2.0,
+        isOnline: true,
+        isAvailableNow: true,
+        photo: '/assets/artisan_1.png',
+        serviceArea: 'Hyderabad',
+        verified: true,
+        phone: target.emailOrPhone,
+        about: `Verified ${target.specialty || 'Artisan'} with ${target.experienceYears || 5} years experience.`,
+      };
+      setWorkers((prev) => [newWorker, ...prev.filter((w) => w.id !== target.id)]);
+    }
+
+    addInAppNotification({
+      title: 'Account Approved',
+      message: `${target?.name || 'User'} (${target?.role}) has been approved.`,
+      type: 'system',
+    });
+  };
+
+  const rejectUser = async (userId: string, reason = 'Did not meet verification guidelines.') => {
+    const target = users.find((u) => u.id === userId);
+    const nextUsers = users.map((u) =>
+      u.id === userId ? { ...u, status: 'rejected' as const, rejectionReason: reason } : u
+    );
+    persistUsers(nextUsers);
+
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    if (target?.role === 'vendor') {
+      fetch(`${base}/api/cms/vendors`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: userId, status: 'Rejected', kycStatus: 'Rejected' }),
+      }).catch(() => {});
+    } else if (target?.role === 'worker') {
+      fetch(`${base}/api/cms/partners`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: userId, status: 'Rejected' }),
+      }).catch(() => {});
+    }
+
+    addInAppNotification({
+      title: 'Account Rejected',
+      message: `${target?.name || 'User'} registration was rejected.`,
+      type: 'system',
+    });
+  };
+
   return (
     <MobileAppContext.Provider
       value={{
@@ -453,6 +756,19 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setApiBaseUrl,
         activeTab,
         setActiveTab,
+        activePanel,
+        setActivePanel,
+        currentUser,
+        users,
+        authModalOpen,
+        setAuthModalOpen,
+        accountMenuOpen,
+        setAccountMenuOpen,
+        loginUser,
+        registerUser,
+        logoutUser,
+        approveUser,
+        rejectUser,
         modalScreen,
         setModalScreen,
         products,

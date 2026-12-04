@@ -4,6 +4,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StatusBar } from 'expo-status-bar';
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
 import { SplashScreenView } from './src/components/SplashScreenView';
+import { AuthModal } from './src/components/AuthModal';
+import { AccountMenuModal } from './src/components/AccountMenuModal';
 import { AppIcon, AppIconName } from './src/components/AppIcons';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ProductsScreen } from './src/screens/ProductsScreen';
@@ -14,6 +16,7 @@ import { OrdersScreen } from './src/screens/OrdersScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { VendorPanelScreen } from './src/screens/VendorPanelScreen';
 import { WorkerPanelScreen } from './src/screens/WorkerPanelScreen';
+import { AdminPanelScreen } from './src/screens/AdminPanelScreen';
 import { ActiveTab } from './src/types';
 
 const TABS: {
@@ -29,9 +32,17 @@ const TABS: {
 ];
 
 const AppShell: React.FC = () => {
-  const { activeTab, setActiveTab, modalScreen, setModalScreen, unreadCount, inAppBanner, dismissBanner } =
-    useMobileApp();
-  const [role, setRole] = useState<'customer' | 'vendor' | 'worker'>('customer');
+  const {
+    activeTab,
+    setActiveTab,
+    activePanel,
+    setActivePanel,
+    modalScreen,
+    setModalScreen,
+    unreadCount,
+    inAppBanner,
+    dismissBanner,
+  } = useMobileApp();
   const [showSplash, setShowSplash] = useState(true);
   const insets = useSafeAreaInsets();
 
@@ -50,34 +61,16 @@ const AppShell: React.FC = () => {
 
       {showSplash && <SplashScreenView onFinish={() => setShowSplash(false)} />}
 
-      {/* Top Role Switcher: Customer | Vendor | Worker */}
-      <View style={styles.roleBar}>
-        {(['customer', 'vendor', 'worker'] as const).map((r) => {
-          const active = role === r;
-          return (
-            <TouchableOpacity
-              key={r}
-              onPress={() => setRole(r)}
-              style={[styles.rolePill, active && styles.rolePillActive]}
-            >
-              <Text style={[styles.roleText, active && styles.roleTextActive]}>
-                {r === 'customer' ? 'Customer App' : r === 'vendor' ? 'Vendor Panel' : 'Worker Panel'}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
       {/* Live In-App Notification Banner */}
       {inAppBanner && (
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
             dismissBanner();
-            setRole('customer');
+            setActivePanel('storefront');
             setActiveTab('notifications');
           }}
-          style={[styles.banner, { top: topPadding + 48 }]}
+          style={[styles.banner, { top: topPadding + 10 }]}
         >
           <AppIcon name="bell" size={18} color="#ffffff" />
           <View style={{ flex: 1 }}>
@@ -94,11 +87,13 @@ const AppShell: React.FC = () => {
         </TouchableOpacity>
       )}
 
-      {/* Main Active Role / Tab */}
+      {/* Main Active Panel */}
       <View style={{ flex: 1 }}>
-        {role === 'vendor' ? (
+        {activePanel === 'admin' ? (
+          <AdminPanelScreen />
+        ) : activePanel === 'vendor' ? (
           <VendorPanelScreen />
-        ) : role === 'worker' ? (
+        ) : activePanel === 'worker' ? (
           <WorkerPanelScreen />
         ) : (
           <>
@@ -111,8 +106,8 @@ const AppShell: React.FC = () => {
         )}
       </View>
 
-      {/* Bottom Tab Navigation (Customer App) */}
-      {role === 'customer' && (
+      {/* Bottom Tab Navigation (Customer Storefront) */}
+      {activePanel === 'storefront' && (
         <View style={styles.tabBar}>
           {TABS.map((t) => {
             const active = activeTab === t.id;
@@ -140,6 +135,10 @@ const AppShell: React.FC = () => {
           })}
         </View>
       )}
+
+      {/* Auth & Account Modals */}
+      <AuthModal />
+      <AccountMenuModal />
 
       {/* Modal Stack for Product Detail, Cart, Checkout, Book Worker */}
       <Modal
@@ -170,34 +169,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#ffffff' },
-  roleBar: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    padding: 4,
-    marginHorizontal: 14,
-    marginTop: 4,
-    marginBottom: 6,
-    borderRadius: 12,
-    gap: 4,
-  },
-  rolePill: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  rolePillActive: {
-    backgroundColor: '#EC4899',
-  },
-  roleText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  roleTextActive: {
-    color: '#ffffff',
-    fontWeight: '900',
-  },
   banner: {
     position: 'absolute',
     left: 14,

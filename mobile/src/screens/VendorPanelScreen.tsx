@@ -37,10 +37,11 @@ const PRESET_IMAGES = [
 ];
 
 export const VendorPanelScreen: React.FC = () => {
-  const { apiBaseUrl, addInAppNotification } = useMobileApp();
+  const { apiBaseUrl, addInAppNotification, currentUser, setAccountMenuOpen } = useMobileApp();
   const [vendor, setVendor] = useState<{ id: string; businessName: string; name?: string }>({
-    id: 'vend-1',
-    businessName: 'Rudresh Stores',
+    id: currentUser?.id || 'vend-1',
+    businessName: currentUser?.shopName || currentUser?.name || 'Rudresh Stores',
+    name: currentUser?.name,
   });
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [showLogin, setShowLogin] = useState(false);
@@ -202,9 +203,9 @@ export const VendorPanelScreen: React.FC = () => {
           <Text style={styles.subtitle}>{vendor.businessName}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={styles.switchBtn} onPress={() => setShowLogin(true)}>
+          <TouchableOpacity style={styles.switchBtn} onPress={() => setAccountMenuOpen(true)}>
             <AppIcon name="user" size={15} color="#374151" />
-            <Text style={styles.switchBtnText}>Switch</Text>
+            <Text style={styles.switchBtnText}>Account</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.addBtn} onPress={() => setAddOpen(true)}>
             <AppIcon name="plus" size={16} color="#fff" />

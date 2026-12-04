@@ -120,6 +120,27 @@ export interface AppNotification {
 
 export type ActiveTab = 'home' | 'products' | 'workers' | 'orders' | 'notifications';
 
+export type UserRole = 'customer' | 'vendor' | 'worker' | 'admin';
+export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
+
+export interface AppUser {
+  id: string;
+  role: UserRole;
+  name: string;
+  emailOrPhone: string;
+  password: string;
+  status: ApprovalStatus;
+  rejectionReason?: string;
+  createdAt: string;
+  address?: string;
+  shopName?: string;
+  gstNumber?: string;
+  specialty?: string;
+  experienceYears?: number;
+  ratePerSqFt?: number;
+  available?: boolean;
+}
+
 export type ModalScreen =
   | null
   | 'product-detail'

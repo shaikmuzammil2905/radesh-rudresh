@@ -26,7 +26,7 @@ interface WorkerJob {
 }
 
 export const WorkerPanelScreen: React.FC = () => {
-  const { apiBaseUrl, addInAppNotification } = useMobileApp();
+  const { apiBaseUrl, addInAppNotification, setAccountMenuOpen } = useMobileApp();
   const [isOnline, setIsOnline] = useState(true);
   const [jobs, setJobs] = useState<WorkerJob[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +100,12 @@ export const WorkerPanelScreen: React.FC = () => {
             onValueChange={toggleOnline}
             trackColor={{ true: '#10b981', false: '#d1d5db' }}
           />
+          <TouchableOpacity
+            onPress={() => setAccountMenuOpen(true)}
+            style={{ padding: 6, borderRadius: 10, backgroundColor: '#F1F5F9', marginLeft: 4 }}
+          >
+            <AppIcon name="user" size={16} color="#0F172A" />
+          </TouchableOpacity>
         </View>
       </View>
 
