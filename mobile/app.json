@@ -25,7 +25,8 @@
           "color": "#ec4899"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "extra": {
       "apiBaseUrl": "https://radesh-rudresh.vercel.app",
