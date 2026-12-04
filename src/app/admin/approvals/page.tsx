@@ -20,6 +20,11 @@ import {
 } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Vendor, Partner, Product } from '@/types';
+import {
+  getAllPlatformUsers,
+  subscribePlatformUsers,
+  updateUserApprovalStatus,
+} from '@/lib/authStore';
 
 export default function ApprovalsAdminPage() {
   const [activeTab, setActiveTab] = useState<'vendors' | 'workers' | 'products'>('vendors');
@@ -31,20 +36,90 @@ export default function ApprovalsAdminPage() {
   const loadData = async () => {
     try {
       setLoading(true);
+
+      // 1. Read immediately from unified client store (rr_platform_users_v1)
+      const allUsers = getAllPlatformUsers();
+      const localPendingVendors: Vendor[] = allUsers
+        .filter((u) => u.role === 'vendor' && u.status === 'pending')
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          businessName: u.businessName || u.shopName || u.name,
+          businessType: 'Proprietorship',
+          phone: u.phone || u.rawIdentifier,
+          email: u.email || '',
+          location: `${u.city || 'Hyderabad'}, TS`,
+          city: u.city || 'Hyderabad',
+          state: 'Telangana',
+          gstNumber: u.gstNumber || 'Pending',
+          kycStatus: 'Pending',
+          status: 'Pending',
+          productsCount: 0,
+          totalSales: 0,
+          walletBalance: 0,
+          commissionRate: 8,
+          joinedDate: u.submittedAt,
+        }));
+
+      const localPendingWorkers: Partner[] = allUsers
+        .filter((u) => u.role === 'worker' && u.status === 'pending')
+        .map((u) => ({
+          id: u.id,
+          type: 'Worker',
+          name: u.name,
+          phone: u.phone || u.rawIdentifier,
+          email: u.email || '',
+          password: u.password,
+          city: u.city || 'Hyderabad',
+          serviceArea: u.city || 'Hyderabad',
+          photo: '/assets/artisan_1.png',
+          verified: false,
+          isOnline: true,
+          status: 'Pending',
+          rating: 5.0,
+          completedJobs: 0,
+          totalEarnings: 0,
+          createdAt: u.submittedAt,
+          category: 'Mason',
+          skill: u.specialty || 'Tile & Marble Artisan',
+          serviceCategory: u.specialty || 'Tile & Marble Artisan',
+          dailyRate: u.dailyRate || (u.ratePerSqFt || 40) * 20,
+          ratePerDay: u.dailyRate || (u.ratePerSqFt || 40) * 20,
+          ratePerHour: 150,
+          experienceYears: u.experienceYears || 3,
+        }));
+
+      setVendors(localPendingVendors);
+      setWorkers(localPendingWorkers);
+
+      // 2. Merge optional server stats
       const [statsRes, productsRes] = await Promise.all([
-        fetch('/api/cms/stats', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }),
-        fetch('/api/cms/products?approvalStatus=Pending', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }),
+        fetch('/api/cms/stats', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }).catch(() => null),
+        fetch('/api/cms/products?approvalStatus=Pending', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }).catch(() => null),
       ]);
 
-      if (statsRes.ok) {
+      if (statsRes && statsRes.ok) {
         const data = await statsRes.json();
-        const pVendors = data.pendingApprovals?.vendors || data.vendorApprovals || [];
-        const pWorkers = data.pendingApprovals?.workers || data.workerApprovals || [];
-        setVendors(pVendors);
-        setWorkers(pWorkers);
+        const pVendors: Vendor[] = data.pendingApprovals?.vendors || data.vendorApprovals || [];
+        const pWorkers: Partner[] = data.pendingApprovals?.workers || data.workerApprovals || [];
+
+        const decidedIds = new Set(
+          allUsers.filter((u) => u.status === 'approved' || u.status === 'rejected').map((u) => u.id)
+        );
+        const localVIds = new Set(localPendingVendors.map((v) => v.id));
+        const localWIds = new Set(localPendingWorkers.map((w) => w.id));
+
+        setVendors([
+          ...localPendingVendors,
+          ...pVendors.filter((v) => !localVIds.has(v.id) && !decidedIds.has(v.id)),
+        ]);
+        setWorkers([
+          ...localPendingWorkers,
+          ...pWorkers.filter((w) => !localWIds.has(w.id) && !decidedIds.has(w.id)),
+        ]);
       }
 
-      if (productsRes.ok) {
+      if (productsRes && productsRes.ok) {
         const prodData = await productsRes.json();
         if (prodData.success && Array.isArray(prodData.products)) {
           setProducts(prodData.products);
@@ -59,35 +134,42 @@ export default function ApprovalsAdminPage() {
 
   useEffect(() => {
     loadData();
+    const unsub = subscribePlatformUsers(() => {
+      loadData();
+    });
+    const onFocus = () => loadData();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const handleVendorAction = async (id: string, action: 'Approved' | 'Rejected') => {
+    updateUserApprovalStatus(id, action === 'Approved' ? 'approved' : 'rejected');
+    setVendors((prev) => prev.filter((v) => v.id !== id));
     try {
-      const res = await fetch('/api/cms/vendors', {
+      await fetch('/api/cms/vendors', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status: action === 'Approved' ? 'Active' : 'Rejected', kycStatus: action }),
       });
-      if (res.ok) {
-        setVendors((prev) => prev.filter((v) => v.id !== id));
-      }
     } catch {
-      alert('Failed to update vendor');
+      // Unified store already updated
     }
   };
 
   const handleWorkerAction = async (id: string, action: 'Approved' | 'Rejected') => {
+    updateUserApprovalStatus(id, action === 'Approved' ? 'approved' : 'rejected');
+    setWorkers((prev) => prev.filter((w) => w.id !== id));
     try {
-      const res = await fetch('/api/cms/partners', {
+      await fetch('/api/cms/partners', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status: action }),
       });
-      if (res.ok) {
-        setWorkers((prev) => prev.filter((w) => w.id !== id));
-      }
     } catch {
-      alert('Failed to update worker');
+      // Unified store already updated
     }
   };
 

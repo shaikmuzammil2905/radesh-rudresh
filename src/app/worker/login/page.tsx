@@ -4,21 +4,53 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Phone, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
+import { authenticatePlatformUser } from '@/lib/authStore';
 
 export default function WorkerLoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState('+91 98480 12345');
-  const [password, setPassword] = useState('123456');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    setError(null);
+
+    try {
+      const auth = authenticatePlatformUser(phone, password, 'worker');
+      if (auth.ok && auth.user) {
+        localStorage.setItem('rr_partner_session', JSON.stringify(auth.user));
+        router.push('/worker');
+        return;
+      }
+
+      if (auth.error && (auth.error.includes('pending') || auth.error.includes('declined'))) {
+        setError(auth.error);
+        return;
+      }
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: phone, password, role: 'worker' }),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data.ok && data.user) {
+          localStorage.setItem('rr_partner_session', JSON.stringify(data.user));
+          router.push('/worker');
+          return;
+        }
+      }
+
+      setError(auth.error || 'Invalid Mobile/Email or Password. Use your registered credentials.');
+    } finally {
       setLoading(false);
-      router.push('/worker');
-    }, 700);
+    }
   };
 
   return (
@@ -61,6 +93,11 @@ export default function WorkerLoginPage() {
 
         {/* Clean White Card Form */}
         <div className="bg-white rounded-3xl p-6 sm:p-7 border border-gray-100 shadow-xl shadow-gray-200/50">
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+              {error}
+            </div>
+          )}
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
             <div>
               <label className="block text-gray-700 font-bold mb-1">Mobile Number</label>

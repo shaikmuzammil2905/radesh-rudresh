@@ -22,6 +22,7 @@ import { Header } from '../common/Header';
 import { LocationModal } from '../common/LocationModal';
 import { MapboxWorkerMap } from '../common/MapboxWorkerMap';
 import { INITIAL_WORKERS } from '@/data/mockData';
+import { getAllPlatformUsers, subscribePlatformUsers } from '@/lib/authStore';
 import { Worker, WorkerCategory } from '@/types';
 
 export const NearbyWorkersScreen: React.FC = () => {
@@ -41,14 +42,49 @@ export const NearbyWorkersScreen: React.FC = () => {
   const [workers, setWorkers] = useState<Worker[]>(INITIAL_WORKERS);
 
   React.useEffect(() => {
+    const getApprovedLocalWorkers = (): Worker[] =>
+      getAllPlatformUsers()
+        .filter((u) => u.role === 'worker' && u.status === 'approved')
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          skill: u.specialty || 'Tile & Marble Artisan',
+          category: 'Marble Fitter' as WorkerCategory,
+          ratePerDay: u.dailyRate || (u.ratePerSqFt || 45) * 20,
+          ratePerHour: 150,
+          rating: 4.9,
+          reviewCount: 1,
+          experienceYears: u.experienceYears || 3,
+          completedJobs: 0,
+          distanceKm: 1.5,
+          isOnline: true,
+          isAvailableNow: true,
+          photo: '/assets/artisan_1.png',
+          serviceArea: u.city || 'Hyderabad',
+          verified: true,
+          phone: u.phone || u.rawIdentifier,
+          about: `Verified ${u.specialty || 'Artisan'} with ${u.experienceYears || 3} years experience.`,
+          portfolioImages: [],
+        }));
+
+    const syncWorkers = (serverWorkers: Worker[] = INITIAL_WORKERS) => {
+      const localApproved = getApprovedLocalWorkers();
+      const localIds = new Set(localApproved.map((w) => w.id));
+      setWorkers([...localApproved, ...serverWorkers.filter((w) => !localIds.has(w.id))]);
+    };
+
+    syncWorkers(INITIAL_WORKERS);
+
     fetch('/api/cms/workers')
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.workers && data.workers.length > 0) {
-          setWorkers(data.workers);
+          syncWorkers(data.workers);
         }
       })
       .catch(() => {});
+
+    return subscribePlatformUsers(() => syncWorkers(INITIAL_WORKERS));
   }, []);
 
   const categories: (WorkerCategory | 'All')[] = [

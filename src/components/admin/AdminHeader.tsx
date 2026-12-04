@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Menu,
   Bell,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAdmin } from '@/context/AdminContext';
+import { getAllPlatformUsers, subscribePlatformUsers, PlatformUser } from '@/lib/authStore';
 
 interface HeaderProps {
   title: string;
@@ -42,6 +43,19 @@ export const AdminHeader: React.FC<HeaderProps> = ({
   const [searchVal, setSearchVal] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [pendingUsers, setPendingUsers] = useState<PlatformUser[]>([]);
+
+  useEffect(() => {
+    const syncPending = () => {
+      setPendingUsers(
+        getAllPlatformUsers().filter(
+          (u) => (u.role === 'vendor' || u.role === 'worker') && u.status === 'pending'
+        )
+      );
+    };
+    syncPending();
+    return subscribePlatformUsers(syncPending);
+  }, []);
 
   const handleToggle = () => {
     if (onToggleMobileMenu) {
@@ -52,10 +66,16 @@ export const AdminHeader: React.FC<HeaderProps> = ({
   };
 
   const notifications = [
-    { id: 1, title: 'New Vendor Registered', time: '5m ago', desc: 'Mewar Marble Co. submitted GST & Aadhaar for approval' },
-    { id: 2, title: 'Worker Onboarding Request', time: '18m ago', desc: 'Ramesh Sharma applied for Master Artisan / Cutter' },
-    { id: 3, title: 'New Order Received', time: '1h ago', desc: 'Order #ORD-7729 for ₹70,800 received from Arvind Builders' },
-    { id: 4, title: 'Withdrawal Request', time: '2h ago', desc: 'Kailash Stone World requested ₹45,000 settlement payout' },
+    ...pendingUsers.map((u) => ({
+      id: u.id,
+      title: u.role === 'vendor' ? 'Pending Vendor Approval' : 'Pending Worker Approval',
+      time: u.submittedAt,
+      desc:
+        u.role === 'vendor'
+          ? `${u.businessName || u.shopName || u.name} (${u.rawIdentifier}) awaiting KYC approval`
+          : `${u.name} (${u.specialty || 'Artisan'}) awaiting verification`,
+    })),
+    { id: 'sys-1', title: 'Platform Ready', time: 'Live', desc: 'Centralized Approvals Hub synced with registration store' },
   ];
 
   return (
@@ -184,7 +204,7 @@ export const AdminHeader: React.FC<HeaderProps> = ({
           >
             <Bell className="w-5 h-5" />
             <span className="absolute top-1 right-1 w-4 h-4 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
-              4
+              {pendingUsers.length}
             </span>
           </button>
 
@@ -192,7 +212,9 @@ export const AdminHeader: React.FC<HeaderProps> = ({
             <div className="absolute right-0 mt-2 w-80 bg-white border border-gray-100 rounded-2xl shadow-xl p-3 z-50 text-xs">
               <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                 <span className="font-bold text-gray-900">Notifications</span>
-                <span className="text-[10px] text-brand-600 font-bold bg-pink-50 px-2 py-0.5 rounded-full">4 New</span>
+                <span className="text-[10px] text-brand-600 font-bold bg-pink-50 px-2 py-0.5 rounded-full">
+                  {pendingUsers.length} Pending
+                </span>
               </div>
               <div className="divide-y divide-gray-100 max-h-64 overflow-y-auto">
                 {notifications.map((n) => (

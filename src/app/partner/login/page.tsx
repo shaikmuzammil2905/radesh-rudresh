@@ -15,6 +15,7 @@ import {
   Sparkles,
   ShieldCheck
 } from 'lucide-react';
+import { authenticatePlatformUser } from '@/lib/authStore';
 
 export default function PartnerLoginPage() {
   const router = useRouter();
@@ -32,6 +33,18 @@ export default function PartnerLoginPage() {
     const loginPass = customPass || password;
 
     try {
+      const auth = authenticatePlatformUser(loginPhone, loginPass, 'worker');
+      if (auth.ok && auth.user) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('rr_partner_session', JSON.stringify(auth.user));
+        }
+        router.push('/partner/dashboard');
+        return;
+      }
+      if (auth.error && (auth.error.includes('pending') || auth.error.includes('declined'))) {
+        throw new Error(auth.error);
+      }
+
       const res = await fetch('/api/partner/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -40,7 +53,7 @@ export default function PartnerLoginPage() {
 
       const data = await res.json();
       if (!data.success) {
-        throw new Error(data.message || 'Login failed');
+        throw new Error(data.message || auth.error || 'Login failed');
       }
 
       if (typeof window !== 'undefined') {

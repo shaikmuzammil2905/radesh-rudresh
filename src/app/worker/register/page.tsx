@@ -18,6 +18,7 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react';
+import { registerPlatformUser } from '@/lib/authStore';
 
 export default function WorkerRegisterPage() {
   const router = useRouter();
@@ -51,26 +52,39 @@ export default function WorkerRegisterPage() {
     setError(null);
 
     try {
-      const res = await fetch('/api/partner/register', {
+      const regRes = registerPlatformUser({
+        role: 'worker',
+        name: formData.name.trim(),
+        identifier: formData.phone.trim() || formData.email.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim(),
+        city: formData.city.trim(),
+        password: formData.password.trim() || '123456',
+        specialty: formData.skill || formData.category,
+        experienceYears: Number(formData.experienceYears) || 5,
+        dailyRate: Number(formData.ratePerDay) || 1200,
+        ratePerSqFt: Math.round((Number(formData.ratePerDay) || 1200) / 20),
+      });
+
+      if (!regRes.ok || !regRes.user) {
+        setError(regRes.error || 'Registration failed. Please try again.');
+        setLoading(false);
+        return;
+      }
+
+      fetch('/api/partner/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          id: regRes.user.id,
           type: 'Worker',
         }),
-      });
+      }).catch(() => {});
 
-      const data = await res.json();
-      if (data.success) {
-        setSuccess(true);
-        setTimeout(() => {
-          router.push('/worker');
-        }, 1500);
-      } else {
-        setError(data.message || 'Registration failed. Please try again.');
-      }
+      setSuccess(true);
     } catch (err: any) {
-      setError(err?.message || 'Network error during registration.');
+      setError(err?.message || 'Registration error.');
     } finally {
       setLoading(false);
     }
@@ -108,9 +122,20 @@ export default function WorkerRegisterPage() {
           )}
 
           {success && (
-            <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
-              <span>Registration submitted! Your profile is streaming to Admin Panel...</span>
+            <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 py-3 rounded-xl text-xs space-y-2">
+              <div className="flex items-center gap-2 font-bold">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>Worker Registration Submitted — Pending Admin Approval</span>
+              </div>
+              <p className="text-[11px] text-emerald-700">
+                Your application is now in Admin Centralized Approvals Hub. Once accepted by Admin, sign in with your registered mobile/email and password.
+              </p>
+              <Link
+                href="/worker/login"
+                className="inline-block px-3 py-1.5 bg-emerald-600 text-white rounded-lg font-bold text-[11px]"
+              >
+                Go to Worker Login
+              </Link>
             </div>
           )}
 
@@ -236,7 +261,7 @@ export default function WorkerRegisterPage() {
                 </>
               ) : (
                 <>
-                  <span>Register &amp; Open Worker Dashboard</span>
+                  <span>Submit Registration for Admin Approval</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

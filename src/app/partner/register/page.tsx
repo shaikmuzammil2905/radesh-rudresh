@@ -21,6 +21,7 @@ import {
   Cloud
 } from 'lucide-react';
 import { WorkerCategory, PartnerType } from '@/types';
+import { registerPlatformUser } from '@/lib/authStore';
 
 const WORKER_CATEGORIES: WorkerCategory[] = [
   'Mason',
@@ -88,6 +89,7 @@ function RegisterFormContent() {
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedPending, setSubmittedPending] = useState(false);
 
   const handleS3Upload = async (file: File, type: 'photo' | 'idProof') => {
     if (type === 'photo') setUploadingPhoto(true);
@@ -129,7 +131,26 @@ function RegisterFormContent() {
     setErrorMsg(null);
 
     try {
+      const regRes = registerPlatformUser({
+        role: 'worker',
+        name: name.trim(),
+        identifier: phone.trim() || email.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        city: city.trim(),
+        password: password.trim() || '123456',
+        specialty: skill || category,
+        experienceYears: Number(experienceYears) || 3,
+        dailyRate: Number(ratePerDay) || 800,
+        ratePerSqFt: Math.round((Number(ratePerDay) || 800) / 20),
+      });
+
+      if (!regRes.ok || !regRes.user) {
+        throw new Error(regRes.error || 'Registration failed');
+      }
+
       const payload = {
+        id: regRes.user.id,
         type: partnerType,
         name,
         phone,
@@ -151,23 +172,16 @@ function RegisterFormContent() {
         maxCapacityTons: Number(maxCapacityTons) || 3.0,
       };
 
-      const res = await fetch('/api/partner/register', {
+      fetch('/api/partner/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      }).catch(() => {});
 
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.message || 'Registration failed');
-      }
-
-      // Save partner session locally
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('rr_partner_session', JSON.stringify(data.partner));
-      }
-
-      router.push('/partner/dashboard');
+      setSubmittedPending(true);
+      setTimeout(() => {
+        router.push('/partner/login');
+      }, 2000);
     } catch (err: any) {
       setErrorMsg(err.message || 'Registration error');
     } finally {

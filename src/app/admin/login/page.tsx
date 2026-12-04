@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { authenticatePlatformUser } from '@/lib/authStore';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -17,6 +18,12 @@ export default function AdminLoginPage() {
     setError(null);
 
     try {
+      const localAuth = authenticatePlatformUser(email, password, 'admin');
+      if (localAuth.ok && localAuth.user) {
+        router.push('/admin/dashboard');
+        return;
+      }
+
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

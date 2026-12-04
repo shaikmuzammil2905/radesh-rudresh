@@ -16,75 +16,132 @@ import {
   Mail,
   MapPin,
   Check,
+  Lock,
 } from 'lucide-react';
+import { registerPlatformUser } from '@/lib/authStore';
 
 export default function VendorRegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Form states matching image copy 25.png Screen 2
-  const [businessName, setBusinessName] = useState('Rudresh Building Materials');
+  // Form states
+  const [businessName, setBusinessName] = useState('');
   const [businessType, setBusinessType] = useState('Proprietorship');
-  const [gstNumber, setGstNumber] = useState('27ABCDE1234F1ZS');
-  const [ownerName, setOwnerName] = useState('Rudresh Shaik');
-  const [phone, setPhone] = useState('+91 98490 29050');
-  const [email, setEmail] = useState('rudresh.materials@gmail.com');
+  const [gstNumber, setGstNumber] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
-  const [shopName, setShopName] = useState('Rudresh Construction Supplies');
-  const [shopAddress, setShopAddress] = useState('Shop No. 12, Infra Market, Sector 5, Hyderabad, TS - 500072');
+  const [shopName, setShopName] = useState('');
+  const [shopAddress, setShopAddress] = useState('');
   const [city, setCity] = useState('Hyderabad');
 
   const [gstDocUploaded, setGstDocUploaded] = useState(true);
   const [tradeDocUploaded, setTradeDocUploaded] = useState(true);
-  const [bankAccount, setBankAccount] = useState('••••••••4421');
-  const [ifsc, setIfsc] = useState('HDFC0001234');
+  const [bankAccount, setBankAccount] = useState('');
+  const [ifsc, setIfsc] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     if (step < 3) {
+      if (step === 1 && (!businessName.trim() || !phone.trim() || !password.trim())) {
+        setErrorMsg('Please fill Business Name, Phone Number, and Password.');
+        return;
+      }
       setStep(step + 1);
       return;
     }
 
     setLoading(true);
     try {
+      const regRes = registerPlatformUser({
+        role: 'vendor',
+        name: ownerName.trim() || businessName.trim(),
+        identifier: phone.trim() || email.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        city: city.trim(),
+        password: password.trim(),
+        shopName: shopName.trim() || businessName.trim(),
+        businessName: businessName.trim(),
+        gstNumber: gstNumber.trim(),
+      });
+
+      if (!regRes.ok || !regRes.user) {
+        setErrorMsg(regRes.error || 'Registration failed.');
+        setLoading(false);
+        return;
+      }
+
       const payload = {
-        name: ownerName,
-        businessName,
+        id: regRes.user.id,
+        name: ownerName.trim() || businessName.trim(),
+        businessName: businessName.trim(),
         businessType,
-        gstNumber,
-        phone,
-        email,
-        shopName,
+        gstNumber: gstNumber.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        shopName: shopName.trim() || businessName.trim(),
         shopAddress,
         city,
         bankAccount,
         ifsc,
         kycStatus: 'Pending',
-        status: 'Active',
+        status: 'Pending',
       };
 
-      const res = await fetch('/api/vendor/register', {
+      fetch('/api/vendor/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      }).catch(() => {});
 
-      const data = await res.json();
-      if (data.success && data.vendor) {
-        localStorage.setItem('rr_vendor_session', JSON.stringify(data.vendor));
-      } else {
-        localStorage.setItem('rr_vendor_session', JSON.stringify({ ...payload, id: `vend-${Date.now()}` }));
-      }
-      router.push('/vendor');
+      setSubmitted(true);
     } catch {
-      localStorage.setItem('rr_vendor_session', JSON.stringify({ businessName, shopName, phone, email, id: `vend-${Date.now()}` }));
-      router.push('/vendor');
+      setErrorMsg('Failed to submit registration.');
     } finally {
       setLoading(false);
     }
   };
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-6 max-w-lg mx-auto font-sans">
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-xl p-8 text-center space-y-4 w-full">
+          <div className="w-16 h-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8 text-amber-600" />
+          </div>
+          <h2 className="text-lg font-black text-gray-900">
+            Vendor Registration Submitted — Pending Admin Approval
+          </h2>
+          <p className="text-xs text-gray-500 leading-relaxed">
+            Your application for <strong className="text-gray-900">{businessName}</strong> has been sent to{' '}
+            <strong className="text-gray-900">Admin Centralized Approvals Hub</strong>. Once approved, log in with{' '}
+            <strong className="text-brand-600">{phone || email}</strong> and your registered password.
+          </p>
+          <div className="pt-2 space-y-2">
+            <Link
+              href="/vendor/login"
+              className="w-full block py-3 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-xs transition"
+            >
+              Go to Vendor Login
+            </Link>
+            <Link
+              href="/"
+              className="w-full block py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition"
+            >
+              Back to Marketplace
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-between max-w-lg mx-auto relative shadow-2xl overflow-hidden font-sans">
@@ -155,6 +212,11 @@ export default function VendorRegisterPage() {
 
       {/* Main Form Body */}
       <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 flex-1">
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            {errorMsg}
+          </div>
+        )}
         {step === 1 && (
           <div className="space-y-4 animate-in fade-in duration-200">
             <div className="flex items-center gap-2 pb-2 border-b border-gray-200">
@@ -231,6 +293,21 @@ export default function VendorRegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:border-brand-500 shadow-2xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Login Password *</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create password for Vendor login"
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:border-brand-500 shadow-2xs"
                 />
               </div>
             </div>
@@ -382,7 +459,7 @@ export default function VendorRegisterPage() {
             {loading
               ? 'Submitting to Admin Panel...'
               : step === 3
-              ? 'Complete Registration & Open Dashboard'
+              ? 'Submit Vendor Registration for Approval'
               : 'Continue'}
           </button>
         </div>

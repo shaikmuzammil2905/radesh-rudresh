@@ -4,11 +4,12 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, Store, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { authenticatePlatformUser } from '@/lib/authStore';
 
 export default function VendorLoginPage() {
   const router = useRouter();
-  const [identifier, setIdentifier] = useState('rudresh.stores@gmail.com');
-  const [password, setPassword] = useState('Vendor@2026!');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,43 +20,58 @@ export default function VendorLoginPage() {
     setError(null);
 
     try {
-      const res = await fetch('/api/vendor/login', {
+      // 1. Check unified authStore (rr_platform_users_v1) first
+      const auth = authenticatePlatformUser(identifier, password, 'vendor');
+      if (auth.ok && auth.user) {
+        localStorage.setItem(
+          'rr_vendor_session',
+          JSON.stringify({
+            id: auth.user.id,
+            name: auth.user.name,
+            businessName: auth.user.businessName || auth.user.shopName || auth.user.name,
+            phone: auth.user.phone || auth.user.rawIdentifier,
+            email: auth.user.email || auth.user.rawIdentifier,
+            gstNumber: auth.user.gstNumber,
+            walletBalance: 0,
+            totalSales: 0,
+            status: 'Active',
+          })
+        );
+        router.push('/vendor');
+        return;
+      }
+
+      // If explicitly pending or rejected in unified store, show that exact message immediately
+      if (auth.error && (auth.error.includes('pending') || auth.error.includes('declined'))) {
+        setError(auth.error);
+        return;
+      }
+
+      // 2. Optional backend check (for server-seeded/DB accounts)
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password }),
-      });
-      const data = await res.json();
-      if (data.success && data.vendor) {
-        localStorage.setItem('rr_vendor_session', JSON.stringify(data.vendor));
-        router.push('/vendor');
-      } else {
-        // Fallback default vendor session
-        const defaultVendor = {
-          id: 'vend-1',
-          name: 'Rudresh Stores',
-          businessName: 'Rudresh Construction Supplies',
-          phone: identifier,
-          email: identifier,
-          walletBalance: 475200,
-          totalSales: 1284500,
-          status: 'Active',
-        };
-        localStorage.setItem('rr_vendor_session', JSON.stringify(defaultVendor));
-        router.push('/vendor');
+        body: JSON.stringify({ identifier, password, role: 'vendor' }),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data.ok && data.user) {
+          localStorage.setItem('rr_vendor_session', JSON.stringify(data.user));
+          router.push('/vendor');
+          return;
+        }
+      } else if (res) {
+        const data = await res.json().catch(() => null);
+        if (data?.error) {
+          setError(data.error);
+          return;
+        }
       }
+
+      setError(auth.error || 'Invalid Mobile/Email or Password. Use your registered credentials.');
     } catch {
-      const defaultVendor = {
-        id: 'vend-1',
-        name: 'Rudresh Stores',
-        businessName: 'Rudresh Construction Supplies',
-        phone: identifier,
-        email: identifier,
-        walletBalance: 475200,
-        totalSales: 1284500,
-        status: 'Active',
-      };
-      localStorage.setItem('rr_vendor_session', JSON.stringify(defaultVendor));
-      router.push('/vendor');
+      setError('Unable to verify credentials. Please try again.');
     } finally {
       setLoading(false);
     }
