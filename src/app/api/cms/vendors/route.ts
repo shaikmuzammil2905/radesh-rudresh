@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getVendors, saveVendor, updateVendorStatus, deleteVendor } from '@/lib/db';
+import { syncAuthAccountApproval } from '@/lib/authIntegrity';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -45,6 +47,12 @@ export async function PATCH(req: Request) {
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Vendor not found' }, { status: 404 });
     }
+    const isApproved = status === 'Active' || kycStatus === 'Approved' || kycStatus === 'Verified';
+    await syncAuthAccountApproval(id, isApproved ? 'approved' : 'rejected');
+    try {
+      revalidatePath('/admin/approvals');
+      revalidatePath('/admin/vendors');
+    } catch {}
     return NextResponse.json({ success: true, vendor: updated });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });

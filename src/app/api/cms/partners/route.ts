@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getPartners, updatePartnerStatus } from '@/lib/db';
+import { syncAuthAccountApproval } from '@/lib/authIntegrity';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -35,6 +37,12 @@ export async function PATCH(req: Request) {
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Partner not found' }, { status: 404 });
     }
+    await syncAuthAccountApproval(id, status === 'Approved' ? 'approved' : 'rejected');
+    try {
+      revalidatePath('/admin/approvals');
+      revalidatePath('/admin/partners');
+      revalidatePath('/admin/workers');
+    } catch {}
 
     return NextResponse.json({
       success: true,

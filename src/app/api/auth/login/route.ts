@@ -1,47 +1,83 @@
 import { NextResponse } from 'next/server';
+import {
+  authenticateWithIntegrity,
+  getMergedLiveAuthAccounts,
+  UserRole,
+} from '@/lib/authIntegrity';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const body = await req.json();
 
-    const expectedEmail = process.env.ADMIN_DEFAULT_EMAIL || 'admin@radheshrudresh.com';
-    const expectedPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'Admin@Rudra2026!';
+    // Support both unified { identifier, password, role } and legacy Admin { email, password }
+    const identifier = String(body.identifier || body.email || '').trim();
+    const password = String(body.password || '');
+    const selectedRole = (body.role || 'admin') as UserRole;
 
-    if (
-      email?.trim().toLowerCase() === expectedEmail.toLowerCase() &&
-      password === expectedPassword
-    ) {
-      const response = NextResponse.json({
-        success: true,
-        user: {
-          email: expectedEmail,
-          role: 'Super Admin',
-          name: 'Managing Director',
+    const accounts = await getMergedLiveAuthAccounts();
+    const result = authenticateWithIntegrity({
+      identifier,
+      password,
+      selectedRole,
+      accounts,
+    });
+
+    if (!result.ok || !result.user) {
+      const status =
+        result.code === 'PENDING_APPROVAL' || result.code === 'REJECTED'
+          ? 403
+          : result.code === 'INVALID_INPUT'
+          ? 400
+          : 401;
+      return NextResponse.json(
+        {
+          ok: false,
+          success: false,
+          code: result.code,
+          error: result.message,
+          message: result.message,
         },
-      });
+        {
+          status,
+          headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
+        }
+      );
+    }
 
-      // Set auth cookie
+    const response = NextResponse.json(
+      {
+        ok: true,
+        success: true,
+        user: result.user,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
+
+    if (result.user.role === 'admin') {
       response.cookies.set('rr_admin_token', 'radhesh-rudresh-authenticated-admin', {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 7, // 7 days
+        maxAge: 60 * 60 * 24 * 7,
         path: '/',
       });
-
-      return response;
+    } else if (result.user.role === 'vendor') {
+      response.cookies.set('rr_vendor_token', result.user.id, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7,
+        path: '/',
+      });
     }
 
-    return NextResponse.json(
-      { success: false, message: 'Invalid administrative email or password' },
-      { status: 401 }
-    );
+    return response;
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err?.message || 'Server error' },
+      { ok: false, success: false, error: err?.message || 'Server error', message: err?.message || 'Server error' },
       { status: 500 }
     );
   }

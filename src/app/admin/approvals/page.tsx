@@ -32,8 +32,8 @@ export default function ApprovalsAdminPage() {
     try {
       setLoading(true);
       const [statsRes, productsRes] = await Promise.all([
-        fetch('/api/cms/stats', { cache: 'no-store' }),
-        fetch('/api/cms/products?approvalStatus=Pending', { cache: 'no-store' }),
+        fetch('/api/cms/stats', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }),
+        fetch('/api/cms/products?approvalStatus=Pending', { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }),
       ]);
 
       if (statsRes.ok) {

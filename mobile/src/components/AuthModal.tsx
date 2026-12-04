@@ -60,6 +60,7 @@ export const AuthModal: React.FC = () => {
     }
     const res = await loginUser(emailOrPhone, password, role);
     if (res.success) {
+      setStatusMsg(null);
       setAuthModalOpen(false);
       resetForm();
     } else {
@@ -103,21 +104,6 @@ export const AuthModal: React.FC = () => {
     if (res.pendingApproval) {
       setPendingSubmitted(true);
     } else {
-      setAuthModalOpen(false);
-      resetForm();
-    }
-  };
-
-  const handleQuickDemo = async (demoRole: UserRole) => {
-    const creds: Record<UserRole, [string, string]> = {
-      admin: ['admin@radheshrudresh.com', 'admin123'],
-      vendor: ['vendor@radheshrudresh.com', 'vendor123'],
-      worker: ['worker@radheshrudresh.com', 'worker123'],
-      customer: ['admin@radheshrudresh.com', 'admin123'],
-    };
-    const [id, pw] = creds[demoRole];
-    const res = await loginUser(id, pw, demoRole);
-    if (res.success) {
       setAuthModalOpen(false);
       resetForm();
     }
@@ -330,7 +316,10 @@ export const AuthModal: React.FC = () => {
                 <Text style={styles.label}>Mobile Number or Email *</Text>
                 <TextInput
                   value={emailOrPhone}
-                  onChangeText={setEmailOrPhone}
+                  onChangeText={(txt) => {
+                    setEmailOrPhone(txt);
+                    if (statusMsg) setStatusMsg(null);
+                  }}
                   autoCapitalize="none"
                   placeholder={
                     role === 'admin' ? 'admin@radheshrudresh.com' : '9848012345 or email@example.com'
@@ -341,7 +330,10 @@ export const AuthModal: React.FC = () => {
                 <Text style={styles.label}>Password *</Text>
                 <TextInput
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(txt) => {
+                    setPassword(txt);
+                    if (statusMsg) setStatusMsg(null);
+                  }}
                   secureTextEntry
                   placeholder="Enter password"
                   style={styles.input}
@@ -358,33 +350,6 @@ export const AuthModal: React.FC = () => {
                   </Text>
                 </TouchableOpacity>
               </View>
-
-              {/* Quick Demo Login Helpers */}
-              {mode === 'login' && (
-                <View style={styles.demoCard}>
-                  <Text style={styles.demoTitle}>Quick Demo Access</Text>
-                  <View style={styles.demoRow}>
-                    <TouchableOpacity
-                      style={styles.demoBtn}
-                      onPress={() => handleQuickDemo('admin')}
-                    >
-                      <Text style={styles.demoBtnText}>Demo Admin</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.demoBtn}
-                      onPress={() => handleQuickDemo('vendor')}
-                    >
-                      <Text style={styles.demoBtnText}>Demo Vendor</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.demoBtn}
-                      onPress={() => handleQuickDemo('worker')}
-                    >
-                      <Text style={styles.demoBtnText}>Demo Worker</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
             </>
           )}
         </ScrollView>

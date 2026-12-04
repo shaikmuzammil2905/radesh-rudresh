@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       state: body.state || 'Telangana',
       gstNumber: body.gstNumber || '36AAACR1234F1Z8',
       kycStatus: 'Pending',
-      status: 'Active',
+      status: 'Pending',
       productsCount: body.productsCount || 24,
       totalSales: body.totalSales || 1284500,
       walletBalance: body.walletBalance || 475200,

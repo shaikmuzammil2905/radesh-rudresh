@@ -38,41 +38,7 @@ export interface AuthActionResult {
   user?: AppUser;
 }
 
-const DEFAULT_USERS: AppUser[] = [
-  {
-    id: 'admin-1',
-    role: 'admin',
-    name: 'Super Admin',
-    emailOrPhone: 'admin@radheshrudresh.com',
-    password: 'admin123',
-    status: 'approved',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'vend-1',
-    role: 'vendor',
-    name: 'Rudresh Stores',
-    shopName: 'Rudresh Stores',
-    emailOrPhone: 'vendor@radheshrudresh.com',
-    password: 'vendor123',
-    gstNumber: '36AAACR1234F1Z8',
-    status: 'approved',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'worker-1',
-    role: 'worker',
-    name: 'Ramesh Vishwakarma',
-    emailOrPhone: 'worker@radheshrudresh.com',
-    password: 'worker123',
-    specialty: 'Italian Marble Laying',
-    experienceYears: 12,
-    ratePerSqFt: 45,
-    available: true,
-    status: 'approved',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-];
+const DEFAULT_USERS: AppUser[] = [];
 
 interface MobileAppContextType {
   apiBaseUrl: string;
@@ -203,12 +169,65 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setLoading(true);
     const base = apiBaseUrl.replace(/\/+$/, '');
     try {
-      const [prodRes, workRes, ordRes, notifRes] = await Promise.all([
-        fetch(`${base}/api/cms/products?storefront=true`).catch(() => null),
-        fetch(`${base}/api/cms/workers`).catch(() => null),
-        fetch(`${base}/api/cms/orders`).catch(() => null),
-        fetch(`${base}/api/notifications/push`).catch(() => null),
+      const [prodRes, workRes, ordRes, notifRes, vendRes, partRes] = await Promise.all([
+        fetch(`${base}/api/cms/products?storefront=true`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${base}/api/cms/workers`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${base}/api/cms/orders`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${base}/api/notifications/push`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${base}/api/cms/vendors`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${base}/api/cms/partners`, { cache: 'no-store' }).catch(() => null),
       ]);
+
+      if (vendRes && vendRes.ok && partRes && partRes.ok) {
+        const [vJson, pJson] = await Promise.all([vendRes.json(), partRes.json()]);
+        const backendVendors: AppUser[] = Array.isArray(vJson?.vendors)
+          ? vJson.vendors.map((v: any) => ({
+              id: v.id,
+              role: 'vendor' as const,
+              name: v.name || v.businessName,
+              shopName: v.businessName,
+              gstNumber: v.gstNumber,
+              emailOrPhone: v.phone || v.email || '',
+              password: '',
+              status:
+                v.status === 'Active' || v.kycStatus === 'Approved' || v.kycStatus === 'Verified'
+                  ? ('approved' as const)
+                  : v.status === 'Rejected' || v.kycStatus === 'Rejected'
+                  ? ('rejected' as const)
+                  : ('pending' as const),
+              createdAt: v.joinedDate || new Date().toISOString(),
+            }))
+          : [];
+        const backendPartners: AppUser[] = Array.isArray(pJson?.partners)
+          ? pJson.partners.map((p: any) => ({
+              id: p.id,
+              role: 'worker' as const,
+              name: p.name,
+              emailOrPhone: p.phone || p.email || '',
+              password: '',
+              specialty: p.skill || p.serviceCategory || p.category,
+              experienceYears: p.experienceYears,
+              ratePerSqFt: Math.round((p.ratePerDay || 800) / 20),
+              status:
+                p.status === 'Approved' || p.verified
+                  ? ('approved' as const)
+                  : p.status === 'Suspended' || p.status === 'Rejected'
+                  ? ('rejected' as const)
+                  : ('pending' as const),
+              createdAt: p.createdAt || new Date().toISOString(),
+            }))
+          : [];
+
+        if (backendVendors.length > 0 || backendPartners.length > 0) {
+          setUsers((prev) => {
+            const backendIds = new Set([...backendVendors, ...backendPartners].map((u) => u.id));
+            const nonBackend = prev.filter((u) => !backendIds.has(u.id) && u.role !== 'vendor' && u.role !== 'worker');
+            const merged = [...backendVendors, ...backendPartners, ...nonBackend];
+            AsyncStorage.setItem('rr_mobile_users', JSON.stringify(merged)).catch(() => {});
+            return merged;
+          });
+        }
+      }
 
       if (prodRes && prodRes.ok) {
         const pJson = await prodRes.json();
@@ -556,112 +575,114 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const registerUser: MobileAppContextType['registerUser'] = async (input) => {
-    const identifier = input.emailOrPhone.trim().toLowerCase();
-    const exists = users.find((u) => u.emailOrPhone.trim().toLowerCase() === identifier && u.role === input.role);
-    if (exists) {
-      return { success: false, message: 'An account with this phone/email already exists for this role.' };
-    }
-
-    const isInstant = input.role === 'customer';
-    const newUser: AppUser = {
-      ...input,
-      id: `${input.role}-${Date.now()}`,
-      status: isInstant ? 'approved' : 'pending',
-      createdAt: new Date().toISOString(),
-    };
-
-    const nextUsers = [newUser, ...users];
-    persistUsers(nextUsers);
-
-    // Sync Vendor or Worker registration to shared backend
     const base = apiBaseUrl.replace(/\/+$/, '');
-    if (input.role === 'vendor') {
-      fetch(`${base}/api/vendor/register`, {
+    try {
+      const res = await fetch(`${base}/api/auth/signup`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({
-          id: newUser.id,
-          name: newUser.name,
-          businessName: newUser.shopName || newUser.name,
-          phone: newUser.emailOrPhone,
-          email: newUser.emailOrPhone.includes('@') ? newUser.emailOrPhone : `${newUser.id}@vendor.local`,
-          gstNumber: newUser.gstNumber || 'Pending',
-          location: 'Hyderabad',
+          role: input.role,
+          name: input.name,
+          mobile: input.emailOrPhone,
+          email: input.emailOrPhone,
+          emailOrPhone: input.emailOrPhone,
+          password: input.password,
+          address: input.address,
+          shopName: input.shopName,
+          gstNumber: input.gstNumber,
+          specialty: input.specialty,
+          experienceYears: input.experienceYears,
+          ratePerSqFt: input.ratePerSqFt,
         }),
-      }).catch(() => {});
-    } else if (input.role === 'worker') {
-      fetch(`${base}/api/partner/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: newUser.id,
-          type: 'Worker',
-          name: newUser.name,
-          phone: newUser.emailOrPhone,
-          email: newUser.emailOrPhone.includes('@') ? newUser.emailOrPhone : `${newUser.id}@worker.local`,
-          serviceCategory: newUser.specialty || 'Tile Fitter',
-          experienceYears: newUser.experienceYears || 3,
-          dailyRate: (newUser.ratePerSqFt || 40) * 20,
-          city: 'Hyderabad',
-        }),
-      }).catch(() => {});
-    }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        return { success: false, message: data.error || data.message || 'Registration failed.' };
+      }
 
-    if (isInstant) {
-      setCurrentUser(newUser);
-      setActivePanel('storefront');
-      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(newUser)).catch(() => {});
+      const savedUser: AppUser = {
+        ...input,
+        id: data.user?.id || `${input.role}-${Date.now()}`,
+        status: data.pendingApproval ? 'pending' : 'approved',
+        createdAt: data.user?.createdAt || new Date().toISOString(),
+      };
+
+      const nextUsers = [savedUser, ...users.filter((u) => u.id !== savedUser.id)];
+      persistUsers(nextUsers);
+
+      if (!data.pendingApproval) {
+        setCurrentUser(savedUser);
+        setActivePanel('storefront');
+        AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(savedUser)).catch(() => {});
+        addInAppNotification({
+          title: 'Welcome to Radhesh & Rudresh!',
+          message: `Signed in as ${savedUser.name}.`,
+          type: 'system',
+        });
+        return { success: true, user: savedUser };
+      }
+
       addInAppNotification({
-        title: 'Welcome to Radhesh & Rudresh!',
-        message: `Signed in as ${newUser.name}.`,
+        title: 'Registration Submitted',
+        message: `${input.role === 'vendor' ? 'Vendor' : 'Worker'} application is pending Admin approval.`,
         type: 'system',
       });
-      return { success: true, user: newUser };
+      return { success: true, pendingApproval: true, user: savedUser };
+    } catch {
+      return { success: false, message: 'Network error. Please check your internet connection.' };
     }
-
-    addInAppNotification({
-      title: 'Registration Submitted',
-      message: `${input.role === 'vendor' ? 'Vendor' : 'Worker'} application is pending Admin approval.`,
-      type: 'system',
-    });
-    return { success: true, pendingApproval: true, user: newUser };
   };
 
   const loginUser: MobileAppContextType['loginUser'] = async (emailOrPhone, password, role) => {
-    const idClean = emailOrPhone.trim().toLowerCase();
-    const matched = users.find(
-      (u) =>
-        u.emailOrPhone.trim().toLowerCase() === idClean &&
-        u.password === password &&
-        (!role || u.role === role)
-    );
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({
+          identifier: emailOrPhone.trim(),
+          password: password.trim(),
+          role: role || 'customer',
+        }),
+      });
+      const data = await res.json();
 
-    if (!matched) {
-      return { success: false, message: 'Invalid credentials or role selected.' };
-    }
-    if (matched.status === 'pending') {
-      return {
-        success: false,
-        pendingApproval: true,
-        message: 'Your account is Pending Admin Approval. Please wait for Super Admin verification.',
+      if (!res.ok || !data.ok || !data.user) {
+        return {
+          success: false,
+          pendingApproval: data.code === 'PENDING_APPROVAL',
+          rejected: data.code === 'REJECTED',
+          message: data.error || data.message || 'Invalid credentials.',
+        };
+      }
+
+      const loggedUser: AppUser = {
+        id: data.user.id,
+        role: data.user.role,
+        name: data.user.name || 'User',
+        emailOrPhone: data.user.mobile || data.user.email || emailOrPhone.trim(),
+        password: '',
+        status: 'approved',
+        createdAt: data.user.createdAt || new Date().toISOString(),
+        shopName: data.user.shopName,
+        gstNumber: data.user.gstNumber,
+        specialty: data.user.specialty,
+        experienceYears: data.user.experienceYears,
+        ratePerSqFt: data.user.ratePerSqFt,
+        address: data.user.address,
       };
-    }
-    if (matched.status === 'rejected') {
-      return {
-        success: false,
-        rejected: true,
-        message: matched.rejectionReason || 'Your registration was declined by Admin.',
-      };
-    }
 
-    setCurrentUser(matched);
-    AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(matched)).catch(() => {});
-    if (matched.role === 'vendor') setActivePanel('vendor');
-    else if (matched.role === 'worker') setActivePanel('worker');
-    else if (matched.role === 'admin') setActivePanel('admin');
-    else setActivePanel('storefront');
+      setCurrentUser(loggedUser);
+      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
+      if (loggedUser.role === 'vendor') setActivePanel('vendor');
+      else if (loggedUser.role === 'worker') setActivePanel('worker');
+      else if (loggedUser.role === 'admin') setActivePanel('admin');
+      else setActivePanel('storefront');
 
-    return { success: true, user: matched };
+      return { success: true, user: loggedUser };
+    } catch {
+      return { success: false, message: 'Network error. Unable to reach authentication server.' };
+    }
   };
 
   const logoutUser = () => {
