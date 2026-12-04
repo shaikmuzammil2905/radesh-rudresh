@@ -1,9 +1,11 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, Platform, StatusBar as RNStatusBar } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
+import { SplashScreenView } from './src/components/SplashScreenView';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ProductsScreen } from './src/screens/ProductsScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
@@ -15,22 +17,43 @@ import { VendorPanelScreen } from './src/screens/VendorPanelScreen';
 import { WorkerPanelScreen } from './src/screens/WorkerPanelScreen';
 import { ActiveTab } from './src/types';
 
-const TABS: { id: ActiveTab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'home', label: 'Home', icon: 'home-outline' },
-  { id: 'products', label: 'Catalog', icon: 'grid-outline' },
-  { id: 'workers', label: 'Artisans', icon: 'hammer-outline' },
-  { id: 'orders', label: 'Orders', icon: 'receipt-outline' },
-  { id: 'notifications', label: 'Alerts', icon: 'notifications-outline' },
+const TABS: {
+  id: ActiveTab;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { id: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { id: 'products', label: 'Catalog', icon: 'grid-outline', activeIcon: 'grid' },
+  { id: 'workers', label: 'Artisans', icon: 'construct-outline', activeIcon: 'construct' },
+  { id: 'orders', label: 'Orders', icon: 'bag-handle-outline', activeIcon: 'bag-handle' },
+  { id: 'notifications', label: 'Alerts', icon: 'notifications-outline', activeIcon: 'notifications' },
 ];
 
 const AppShell: React.FC = () => {
   const { activeTab, setActiveTab, modalScreen, setModalScreen, unreadCount, inAppBanner, dismissBanner } =
     useMobileApp();
-  const [role, setRole] = React.useState<'customer' | 'vendor' | 'worker'>('customer');
+  const [role, setRole] = useState<'customer' | 'vendor' | 'worker'>('customer');
+  const [showSplash, setShowSplash] = useState(true);
+  const insets = useSafeAreaInsets();
+
+  // Guarantee Ionicons font is loaded in release APK builds
+  useFonts(Ionicons.font);
+
+  const topPadding =
+    Platform.OS === 'android'
+      ? Math.max(insets.top, RNStatusBar.currentHeight || 28) + 4
+      : Math.max(insets.top, 8);
+  const bottomPadding = Math.max(insets.bottom, 8);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
+    <View style={[styles.safeArea, { paddingTop: topPadding, paddingBottom: bottomPadding }]}>
+      <StatusBar
+        style={showSplash ? 'light' : 'dark'}
+        backgroundColor={showSplash ? '#0F172A' : '#ffffff'}
+      />
+
+      {showSplash && <SplashScreenView onFinish={() => setShowSplash(false)} />}
 
       {/* Top Role Switcher: Customer | Vendor | Worker */}
       <View style={styles.roleBar}>
@@ -56,9 +79,10 @@ const AppShell: React.FC = () => {
           activeOpacity={0.9}
           onPress={() => {
             dismissBanner();
+            setRole('customer');
             setActiveTab('notifications');
           }}
-          style={styles.banner}
+          style={[styles.banner, { top: topPadding + 48 }]}
         >
           <Ionicons name="notifications" size={18} color="#fff" />
           <View style={{ flex: 1 }}>
@@ -105,9 +129,9 @@ const AppShell: React.FC = () => {
               >
                 <View>
                   <Ionicons
-                    name={t.icon}
-                    size={21}
-                    color={active ? '#ec4899' : '#6b7280'}
+                    name={active ? t.activeIcon : t.icon}
+                    size={22}
+                    color={active ? '#EC4899' : '#64748B'}
                   />
                   {t.id === 'notifications' && unreadCount > 0 && (
                     <View style={styles.tabBadge}>
@@ -128,14 +152,14 @@ const AppShell: React.FC = () => {
         animationType="slide"
         onRequestClose={() => setModalScreen(null)}
       >
-        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <View style={[styles.safeArea, { paddingTop: topPadding, paddingBottom: bottomPadding }]}>
           {modalScreen === 'product-detail' && <ProductDetailScreen />}
           {modalScreen === 'cart' && <CartCheckoutModal mode="cart" />}
           {modalScreen === 'checkout' && <CartCheckoutModal mode="checkout" />}
           {modalScreen === 'book-worker' && <BookWorkerModal />}
-        </SafeAreaView>
+        </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -150,42 +174,41 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#fff' },
+  safeArea: { flex: 1, backgroundColor: '#ffffff' },
   roleBar: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F1F5F9',
     padding: 4,
-    marginHorizontal: 12,
-    marginTop: 6,
-    marginBottom: 4,
+    marginHorizontal: 14,
+    marginTop: 4,
+    marginBottom: 6,
     borderRadius: 12,
     gap: 4,
   },
   rolePill: {
     flex: 1,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 9,
     alignItems: 'center',
   },
   rolePillActive: {
-    backgroundColor: '#111827',
+    backgroundColor: '#EC4899',
   },
   roleText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#4b5563',
+    color: '#475569',
   },
   roleTextActive: {
-    color: '#fff',
+    color: '#ffffff',
     fontWeight: '900',
   },
   banner: {
     position: 'absolute',
-    top: 48,
     left: 14,
     right: 14,
     zIndex: 100,
-    backgroundColor: '#111827',
+    backgroundColor: '#0F172A',
     borderRadius: 14,
     padding: 12,
     flexDirection: 'row',
@@ -200,15 +223,16 @@ const styles = StyleSheet.create({
   bannerMsg: { color: '#e5e7eb', fontSize: 11.5, marginTop: 1 },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    paddingVertical: 8,
+    borderTopColor: '#E2E8F0',
+    paddingTop: 8,
+    paddingBottom: 4,
     paddingHorizontal: 6,
   },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabLabel: { fontSize: 10, fontWeight: '700', color: '#6b7280' },
-  tabLabelActive: { color: '#ec4899', fontWeight: '900' },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B' },
+  tabLabelActive: { color: '#EC4899', fontWeight: '900' },
   tabBadge: {
     position: 'absolute',
     top: -4,
@@ -216,7 +240,7 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#ec4899',
+    backgroundColor: '#EC4899',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

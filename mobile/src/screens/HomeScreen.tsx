@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
+  ImageBackground,
   StyleSheet,
   RefreshControl,
 } from 'react-native';
@@ -14,12 +15,12 @@ import { useMobileApp } from '../context/MobileAppContext';
 import { resolveImageUrl } from '../config/api';
 import { ProductCategory } from '../types';
 
-const CATEGORIES: { id: ProductCategory; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'Marble', label: 'Marble', icon: 'layers-outline' },
-  { id: 'Granite', label: 'Granite', icon: 'cube-outline' },
-  { id: 'Tiles', label: 'Tiles', icon: 'grid-outline' },
-  { id: 'Natural Stone', label: 'Natural Stone', icon: 'diamond-outline' },
-  { id: 'Quartz', label: 'Quartz', icon: 'sparkles-outline' },
+const CATEGORIES: { id: ProductCategory; label: string; image: string }[] = [
+  { id: 'Marble', label: 'Marble', image: '/assets/cat_marble.png' },
+  { id: 'Granite', label: 'Granite', image: '/assets/cat_granite.png' },
+  { id: 'Tiles', label: 'Tiles', image: '/assets/cat_tiles.png' },
+  { id: 'Natural Stone', label: 'Natural Stone', image: '/assets/cat_natural_stones_grand.png' },
+  { id: 'Quartz', label: 'Quartz', image: '/assets/cat_quartz.png' },
 ];
 
 export const HomeScreen: React.FC = () => {
@@ -49,34 +50,43 @@ export const HomeScreen: React.FC = () => {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#ec4899" />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#EC4899" />}
     >
       {/* Top App Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.brandTitle}>Radhesh &amp; Rudresh</Text>
-          <Text style={styles.brandSub}>Marbles, Tiles &amp; Master Artisans</Text>
+        <View style={styles.brandRow}>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.brandLogo}
+            resizeMode="contain"
+          />
+          <View>
+            <Text style={styles.brandTitle}>Radhesh &amp; Rudresh</Text>
+            <Text style={styles.brandSub}>Marbles, Tiles &amp; Master Artisans</Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.iconBtn}
-            onPress={() => setActiveTab('notifications')}
+            onPress={() => setModalScreen('cart')}
+            accessibilityLabel="Cart"
           >
-            <Ionicons name="notifications-outline" size={20} color="#111827" />
-            {unreadCount > 0 && (
+            <Ionicons name="bag-handle-outline" size={20} color="#0F172A" />
+            {cartCount > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                <Text style={styles.badgeText}>{cartCount}</Text>
               </View>
             )}
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconBtn}
-            onPress={() => setModalScreen('cart')}
+            onPress={() => setActiveTab('notifications')}
+            accessibilityLabel="Alerts and Profile"
           >
-            <Ionicons name="bag-outline" size={20} color="#111827" />
-            {cartCount > 0 && (
+            <Ionicons name="person-circle-outline" size={22} color="#0F172A" />
+            {unreadCount > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{cartCount}</Text>
+                <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -85,53 +95,57 @@ export const HomeScreen: React.FC = () => {
 
       {/* Search Bar */}
       <View style={styles.searchWrap}>
-        <Ionicons name="search-outline" size={18} color="#9ca3af" />
+        <Ionicons name="search-outline" size={18} color="#94A3B8" />
         <TextInput
           value={searchQuery}
-          onChangeText={(txt) => {
-            setSearchQuery(txt);
-          }}
+          onChangeText={setSearchQuery}
           onSubmitEditing={() => setActiveTab('products')}
           placeholder="Search marbles, tiles, CERA, Kajaria..."
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor="#94A3B8"
           style={styles.searchInput}
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={18} color="#9ca3af" />
+            <Ionicons name="close-circle" size={18} color="#94A3B8" />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Hero Promo Card */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroBadge}>
-          <Text style={styles.heroBadgeText}>DIRECT QUARRY &amp; BRAND PRICING</Text>
+      {/* Full-Bleed Architectural Hero Banner */}
+      <ImageBackground
+        source={{ uri: resolveImageUrl('/assets/hero_slide_1.png', apiBaseUrl) }}
+        style={styles.heroBanner}
+        imageStyle={styles.heroBgImage}
+      >
+        <View style={styles.heroOverlay}>
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>DIRECT QUARRY &amp; BRAND PRICING</Text>
+          </View>
+          <Text style={styles.heroTitle}>Premium Marbles &amp; Tiles</Text>
+          <Text style={styles.heroSubtitle}>
+            Direct wholesale-grade stones, branded tiles &amp; verified craftsmen to your site.
+          </Text>
+          <View style={styles.heroBtns}>
+            <TouchableOpacity
+              style={styles.heroPrimaryBtn}
+              onPress={() => {
+                setSelectedCategory('Tiles');
+                setActiveTab('products');
+              }}
+            >
+              <Text style={styles.heroPrimaryBtnText}>Shop Tiles</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.heroSecondaryBtn}
+              onPress={() => setActiveTab('workers')}
+            >
+              <Text style={styles.heroSecondaryBtnText}>Book Artisans</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        <Text style={styles.heroTitle}>Premium Marbles &amp; Tiles</Text>
-        <Text style={styles.heroSubtitle}>
-          Direct wholesale-grade stones, branded tiles &amp; verified craftsmen to your site.
-        </Text>
-        <View style={styles.heroBtns}>
-          <TouchableOpacity
-            style={styles.heroPrimaryBtn}
-            onPress={() => {
-              setSelectedCategory('Tiles');
-              setActiveTab('products');
-            }}
-          >
-            <Text style={styles.heroPrimaryBtnText}>Shop Tiles</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.heroSecondaryBtn}
-            onPress={() => setActiveTab('workers')}
-          >
-            <Text style={styles.heroSecondaryBtnText}>Book Artisans</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      </ImageBackground>
 
-      {/* Categories Strip */}
+      {/* Browse Categories with High-Res Material Swatches */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Browse Categories</Text>
         <TouchableOpacity
@@ -153,15 +167,18 @@ export const HomeScreen: React.FC = () => {
               setActiveTab('products');
             }}
           >
-            <View style={styles.catIconBox}>
-              <Ionicons name={cat.icon} size={18} color="#ec4899" />
-            </View>
-            <Text style={styles.catLabel}>{cat.label}</Text>
+            <Image
+              source={{ uri: resolveImageUrl(cat.image, apiBaseUrl) }}
+              style={styles.catThumb}
+            />
+            <Text style={styles.catLabel} numberOfLines={2}>
+              {cat.label}
+            </Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {/* Featured Products Grid */}
+      {/* Featured Catalog Grid */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Featured Catalog</Text>
         <TouchableOpacity onPress={() => setActiveTab('products')}>
@@ -184,10 +201,17 @@ export const HomeScreen: React.FC = () => {
               activeOpacity={0.85}
               onPress={() => openProductDetail(p)}
             >
-              <Image
-                source={{ uri: resolveImageUrl(p.image, apiBaseUrl) }}
-                style={styles.cardImg}
-              />
+              <View style={styles.cardImgWrap}>
+                <Image
+                  source={{ uri: resolveImageUrl(p.image, apiBaseUrl) }}
+                  style={styles.cardImg}
+                />
+                <View style={styles.qualityTag}>
+                  <Text style={styles.qualityTagText}>
+                    {p.tileQuality || 'Premium Quality'}
+                  </Text>
+                </View>
+              </View>
               <View style={styles.cardBody}>
                 <Text style={styles.cardMeta} numberOfLines={1}>
                   {p.category}
@@ -196,6 +220,10 @@ export const HomeScreen: React.FC = () => {
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   {p.name}
                 </Text>
+                <View style={styles.ratingRow}>
+                  <Ionicons name="star" size={12} color="#F59E0B" />
+                  <Text style={styles.ratingText}>{p.rating || 4.8}</Text>
+                </View>
                 <View style={styles.priceRow}>
                   <Text style={styles.priceText}>₹{p.pricePerSqFt}</Text>
                   <Text style={styles.priceUnit}> / Sq.ft</Text>
@@ -204,7 +232,7 @@ export const HomeScreen: React.FC = () => {
                   style={styles.addBtn}
                   onPress={() => addToCart(p, 100)}
                 >
-                  <Ionicons name="add" size={14} color="#ec4899" />
+                  <Ionicons name="cart-outline" size={14} color="#EC4899" />
                   <Text style={styles.addBtnText}>Add to Cart</Text>
                 </TouchableOpacity>
               </View>
@@ -255,8 +283,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 14,
   },
-  brandTitle: { fontSize: 18, fontWeight: '900', color: '#111827' },
-  brandSub: { fontSize: 11, color: '#6b7280', fontWeight: '600' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandLogo: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#fff' },
+  brandTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
+  brandSub: { fontSize: 11, color: '#64748B', fontWeight: '600' },
   headerActions: { flexDirection: 'row', gap: 10 },
   iconBtn: {
     width: 40,
@@ -264,9 +294,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   badge: {
     position: 'absolute',
@@ -275,7 +309,7 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#ec4899',
+    backgroundColor: '#EC4899',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -287,74 +321,83 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 12,
     height: 44,
     marginBottom: 16,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 13, fontWeight: '600', color: '#111827' },
-  heroCard: {
-    backgroundColor: '#111827',
+  searchInput: { flex: 1, fontSize: 13, fontWeight: '600', color: '#0F172A' },
+  heroBanner: {
     borderRadius: 20,
-    padding: 18,
+    overflow: 'hidden',
     marginBottom: 20,
+    backgroundColor: '#0F172A',
+  },
+  heroBgImage: {
+    borderRadius: 20,
+  },
+  heroOverlay: {
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    padding: 18,
   },
   heroBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(236,72,153,0.2)',
-    paddingHorizontal: 8,
+    backgroundColor: 'rgba(212, 175, 55, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.5)',
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
     marginBottom: 8,
   },
-  heroBadgeText: { color: '#f9a8d4', fontSize: 10, fontWeight: '800' },
-  heroTitle: { color: '#fff', fontSize: 20, fontWeight: '900', marginBottom: 4 },
-  heroSubtitle: { color: '#d1d5db', fontSize: 12, lineHeight: 18, marginBottom: 14 },
+  heroBadgeText: { color: '#FDE68A', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  heroTitle: { color: '#fff', fontSize: 21, fontWeight: '900', marginBottom: 4 },
+  heroSubtitle: { color: '#E2E8F0', fontSize: 12, lineHeight: 18, marginBottom: 14 },
   heroBtns: { flexDirection: 'row', gap: 10 },
   heroPrimaryBtn: {
-    backgroundColor: '#ec4899',
-    paddingHorizontal: 16,
+    backgroundColor: '#EC4899',
+    paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  heroPrimaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  heroPrimaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 12.5 },
   heroSecondaryBtn: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 16,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  heroSecondaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  heroSecondaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 12.5 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
   },
-  sectionTitle: { fontSize: 15, fontWeight: '900', color: '#111827' },
-  seeAll: { fontSize: 12, fontWeight: '700', color: '#ec4899' },
+  sectionTitle: { fontSize: 15.5, fontWeight: '900', color: '#0F172A' },
+  seeAll: { fontSize: 12, fontWeight: '700', color: '#EC4899' },
   catScroll: { marginBottom: 20 },
   catChip: {
     backgroundColor: '#fff',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    padding: 10,
+    borderColor: '#E2E8F0',
+    padding: 8,
     alignItems: 'center',
     marginRight: 10,
-    width: 88,
+    width: 92,
   },
-  catIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#fdf2f8',
-    alignItems: 'center',
-    justifyContent: 'center',
+  catThumb: {
+    width: 68,
+    height: 54,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
     marginBottom: 6,
   },
-  catLabel: { fontSize: 11, fontWeight: '700', color: '#374151', textAlign: 'center' },
+  catLabel: { fontSize: 11, fontWeight: '800', color: '#1E293B', textAlign: 'center' },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -366,28 +409,41 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
     marginBottom: 12,
   },
-  cardImg: { width: '100%', height: 115, backgroundColor: '#f3f4f6' },
+  cardImgWrap: { position: 'relative', width: '100%', aspectRatio: 4 / 3, backgroundColor: '#F1F5F9' },
+  cardImg: { width: '100%', height: '100%' },
+  qualityTag: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  qualityTagText: { color: '#FDE68A', fontSize: 9, fontWeight: '800' },
   cardBody: { padding: 10 },
-  cardMeta: { fontSize: 10, fontWeight: '700', color: '#ec4899', marginBottom: 2 },
-  cardTitle: { fontSize: 12.5, fontWeight: '800', color: '#111827', marginBottom: 4 },
+  cardMeta: { fontSize: 10, fontWeight: '700', color: '#EC4899', marginBottom: 2 },
+  cardTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 3 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 4 },
+  ratingText: { fontSize: 11, fontWeight: '700', color: '#475569' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
-  priceText: { fontSize: 14, fontWeight: '900', color: '#ec4899' },
-  priceUnit: { fontSize: 10, color: '#6b7280', fontWeight: '600' },
+  priceText: { fontSize: 14.5, fontWeight: '900', color: '#EC4899' },
+  priceUnit: { fontSize: 10, color: '#64748B', fontWeight: '600' },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: '#ec4899',
+    gap: 5,
+    borderWidth: 1.2,
+    borderColor: '#EC4899',
     borderRadius: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
-  addBtnText: { fontSize: 11, fontWeight: '800', color: '#ec4899' },
+  addBtnText: { fontSize: 11, fontWeight: '800', color: '#EC4899' },
   emptyBox: {
     backgroundColor: '#fff',
     borderRadius: 16,
@@ -395,20 +451,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
-  emptyText: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
+  emptyText: { fontSize: 12, color: '#64748B', fontWeight: '600' },
   workerScroll: { marginBottom: 12 },
   workerCard: {
     width: 132,
     backgroundColor: '#fff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
     padding: 12,
     alignItems: 'center',
     marginRight: 10,
   },
-  workerAvatar: { width: 54, height: 54, borderRadius: 27, marginBottom: 8, backgroundColor: '#f3f4f6' },
-  workerName: { fontSize: 12, fontWeight: '800', color: '#111827' },
-  workerSkill: { fontSize: 10.5, color: '#6b7280', marginTop: 2 },
-  workerRate: { fontSize: 11.5, fontWeight: '900', color: '#ec4899', marginTop: 6 },
+  workerAvatar: { width: 54, height: 54, borderRadius: 27, marginBottom: 8, backgroundColor: '#F1F5F9' },
+  workerName: { fontSize: 12, fontWeight: '800', color: '#0F172A' },
+  workerSkill: { fontSize: 10.5, color: '#64748B', marginTop: 2 },
+  workerRate: { fontSize: 11.5, fontWeight: '900', color: '#EC4899', marginTop: 6 },
 });
