@@ -8,8 +8,8 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
+import { AppIcon } from '../components/AppIcons';
 
 export const NotificationsScreen: React.FC = () => {
   const {
@@ -50,7 +50,7 @@ export const NotificationsScreen: React.FC = () => {
         {/* Expo Push Status Card */}
         <View style={styles.pushCard}>
           <View style={styles.pushHeader}>
-            <Ionicons name="notifications" size={18} color="#ec4899" />
+            <AppIcon name="bell" size={18} color="#ec4899" />
             <Text style={styles.pushTitle}>Expo In-App &amp; External Push</Text>
           </View>
           <Text style={styles.pushDesc}>
@@ -59,7 +59,7 @@ export const NotificationsScreen: React.FC = () => {
               : 'Running in simulator or Expo Go without device push token — in-app & local Expo notifications remain active.'}
           </Text>
           <TouchableOpacity style={styles.testBtn} onPress={sendTestPushNotification}>
-            <Ionicons name="paper-plane-outline" size={15} color="#fff" />
+            <AppIcon name="send" size={15} color="#fff" />
             <Text style={styles.testBtnText}>Send Test Expo Notification</Text>
           </TouchableOpacity>
         </View>
@@ -85,7 +85,7 @@ export const NotificationsScreen: React.FC = () => {
         <Text style={styles.sectionHeading}>Recent Alerts ({notifications.length})</Text>
         {notifications.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="notifications-off-outline" size={32} color="#cbd5e1" />
+            <AppIcon name="bell" size={32} color="#cbd5e1" />
             <Text style={styles.emptyText}>No notifications yet.</Text>
           </View>
         ) : (

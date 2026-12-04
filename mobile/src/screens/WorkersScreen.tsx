@@ -10,9 +10,9 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
 import { resolveImageUrl } from '../config/api';
+import { AppIcon } from '../components/AppIcons';
 
 export const WorkersScreen: React.FC = () => {
   const { apiBaseUrl, workers, loading, refreshAll, openBookWorker } = useMobileApp();
@@ -35,7 +35,7 @@ export const WorkersScreen: React.FC = () => {
       </View>
 
       <View style={styles.searchWrap}>
-        <Ionicons name="search-outline" size={17} color="#9ca3af" />
+        <AppIcon name="search" size={17} color="#9ca3af" />
         <TextInput
           value={search}
           onChangeText={setSearch}
@@ -55,7 +55,7 @@ export const WorkersScreen: React.FC = () => {
             <View style={{ flex: 1 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.name}>{w.name}</Text>
-                {w.verified && <Ionicons name="checkmark-circle" size={15} color="#10b981" />}
+                {w.verified && <AppIcon name="check" size={14} color="#10b981" />}
               </View>
               <Text style={styles.skill}>{w.skill}</Text>
               <Text style={styles.meta}>
@@ -110,7 +110,7 @@ export const BookWorkerModal: React.FC = () => {
     <View style={styles.container}>
       <View style={styles.modalHeader}>
         <TouchableOpacity onPress={() => setModalScreen(null)}>
-          <Ionicons name="arrow-back" size={20} color="#111827" />
+          <AppIcon name="back" size={20} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Book {selectedWorker.name}</Text>
         <View style={{ width: 24 }} />

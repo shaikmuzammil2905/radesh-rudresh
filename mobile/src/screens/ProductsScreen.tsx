@@ -9,9 +9,9 @@ import {
   StyleSheet,
   RefreshControl,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
-import { resolveImageUrl } from '../config/api';
+import { getCleanProductImage } from '../utils/cleanImages';
+import { AppIcon } from '../components/AppIcons';
 import { ProductCategory } from '../types';
 
 const ALL_CATEGORIES: ProductCategory[] = [
@@ -67,7 +67,7 @@ export const ProductsScreen: React.FC = () => {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Catalog</Text>
         <TouchableOpacity style={styles.cartBtn} onPress={() => setModalScreen('cart')}>
-          <Ionicons name="bag-outline" size={20} color="#111827" />
+          <AppIcon name="bag" size={20} color="#0F172A" />
           {cart.length > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{cart.length}</Text>
@@ -76,15 +76,15 @@ export const ProductsScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Search & Sort */}
+      {/* Search & Non-Truncated Sort Row */}
       <View style={styles.searchRow}>
         <View style={styles.searchWrap}>
-          <Ionicons name="search-outline" size={17} color="#9ca3af" />
+          <AppIcon name="search" size={17} color="#94A3B8" />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search products or brand..."
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor="#94A3B8"
             style={styles.searchInput}
           />
         </View>
@@ -96,44 +96,45 @@ export const ProductsScreen: React.FC = () => {
             )
           }
         >
-          <Ionicons name="swap-vertical-outline" size={16} color="#374151" />
-          <Text style={styles.sortText}>
-            {sortBy === 'popular' ? 'Popular' : sortBy === 'price-low' ? 'Low ₹' : 'High ₹'}
+          <Text style={styles.sortText} numberOfLines={1}>
+            {sortBy === 'popular' ? 'Popular' : sortBy === 'price-low' ? 'Low to High' : 'High to Low'}
           </Text>
+          <AppIcon name="sort" size={14} color="#334155" />
         </TouchableOpacity>
       </View>
 
-      {/* Category Chips */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.catBar}
-        contentContainerStyle={{ paddingHorizontal: 16 }}
-      >
-        {ALL_CATEGORIES.map((cat) => {
-          const active = selectedCategory === cat;
-          return (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setSelectedCategory(cat)}
-              style={[styles.catPill, active && styles.catPillActive]}
-            >
-              <Text style={[styles.catPillText, active && styles.catPillTextActive]}>{cat}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      {/* Category Filter Pills (Properly padded, never overlaps grid below) */}
+      <View style={styles.catBarWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catBarContent}
+        >
+          {ALL_CATEGORIES.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                onPress={() => setSelectedCategory(cat)}
+                style={[styles.catPill, active && styles.catPillActive]}
+              >
+                <Text style={[styles.catPillText, active && styles.catPillTextActive]}>{cat}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* Products Grid */}
       <ScrollView
         contentContainerStyle={styles.gridContent}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#ec4899" />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#EC4899" />}
       >
         <Text style={styles.countText}>Showing {filtered.length} products</Text>
 
         {filtered.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="cube-outline" size={36} color="#cbd5e1" />
+            <AppIcon name="cube" size={36} color="#CBD5E1" />
             <Text style={styles.emptyText}>No products match your filter.</Text>
           </View>
         ) : (
@@ -143,19 +144,23 @@ export const ProductsScreen: React.FC = () => {
               const isOut = p.stockStatus === 'Out of Stock';
               return (
                 <View key={p.id} style={styles.card}>
-                  <TouchableOpacity activeOpacity={0.85} onPress={() => openProductDetail(p)}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => openProductDetail(p)}
+                    style={styles.cardImgWrap}
+                  >
                     <Image
-                      source={{ uri: resolveImageUrl(p.image, apiBaseUrl) }}
+                      source={{ uri: getCleanProductImage(p, apiBaseUrl) }}
                       style={styles.cardImg}
                     />
                     <TouchableOpacity
                       style={styles.heartBtn}
                       onPress={() => toggleWishlist(p.id)}
                     >
-                      <Ionicons
-                        name={isFav ? 'heart' : 'heart-outline'}
-                        size={16}
-                        color={isFav ? '#ec4899' : '#4b5563'}
+                      <AppIcon
+                        name={isFav ? 'heart-filled' : 'heart'}
+                        size={15}
+                        color={isFav ? '#EC4899' : '#475569'}
                       />
                     </TouchableOpacity>
                     <View style={[styles.stockTag, isOut && styles.stockTagOut]}>
@@ -189,7 +194,7 @@ export const ProductsScreen: React.FC = () => {
                       style={[styles.addBtn, isOut && styles.addBtnDisabled]}
                       onPress={() => addToCart(p, 100)}
                     >
-                      <Text style={[styles.addBtnText, isOut && { color: '#9ca3af' }]}>
+                      <Text style={[styles.addBtnText, isOut && { color: '#9CA3AF' }]}>
                         {isOut ? 'Out of Stock' : '+ Add to Cart'}
                       </Text>
                     </TouchableOpacity>
@@ -215,14 +220,16 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: '#F1F5F9',
   },
-  headerTitle: { fontSize: 18, fontWeight: '900', color: '#111827' },
+  headerTitle: { fontSize: 18, fontWeight: '900', color: '#0F172A' },
   cartBtn: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: 12,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -233,7 +240,7 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#ec4899',
+    backgroundColor: '#EC4899',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -247,54 +254,64 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 10,
-    height: 40,
+    height: 42,
     gap: 6,
   },
-  searchInput: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#111827' },
+  searchInput: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#0F172A' },
   sortBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 5,
     backgroundColor: '#fff',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    paddingHorizontal: 10,
-    height: 40,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    minWidth: 112,
+    flexShrink: 0,
+    height: 42,
   },
-  sortText: { fontSize: 11.5, fontWeight: '700', color: '#374151' },
-  catBar: { maxHeight: 48, marginTop: 10 },
+  sortText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  catBarWrap: {
+    paddingVertical: 12,
+    flexShrink: 0,
+  },
+  catBarContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignItems: 'center',
+  },
   catPill: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    marginRight: 8,
-    height: 34,
+    borderColor: '#E2E8F0',
     justifyContent: 'center',
   },
-  catPillActive: { backgroundColor: '#ec4899', borderColor: '#ec4899' },
-  catPillText: { fontSize: 12, fontWeight: '700', color: '#4b5563' },
+  catPillActive: { backgroundColor: '#EC4899', borderColor: '#EC4899' },
+  catPillText: { fontSize: 12, fontWeight: '700', color: '#475569' },
   catPillTextActive: { color: '#fff' },
-  gridContent: { padding: 16, paddingBottom: 96 },
-  countText: { fontSize: 11.5, color: '#6b7280', fontWeight: '600', marginBottom: 10 },
+  gridContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 96 },
+  countText: { fontSize: 11.5, color: '#64748B', fontWeight: '600', marginBottom: 10 },
   emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 36, alignItems: 'center', gap: 8 },
-  emptyText: { fontSize: 13, color: '#6b7280', fontWeight: '600' },
+  emptyText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   card: {
     width: '48.5%',
     backgroundColor: '#fff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
     marginBottom: 12,
   },
-  cardImg: { width: '100%', height: 120, backgroundColor: '#f3f4f6' },
+  cardImgWrap: { position: 'relative', width: '100%', aspectRatio: 4 / 3, backgroundColor: '#F1F5F9' },
+  cardImg: { width: '100%', height: '100%' },
   heartBtn: {
     position: 'absolute',
     top: 8,
@@ -310,35 +327,35 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 8,
     left: 8,
-    backgroundColor: '#10b981',
+    backgroundColor: '#10B981',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
-  stockTagOut: { backgroundColor: '#ef4444' },
+  stockTagOut: { backgroundColor: '#EF4444' },
   stockTagText: { color: '#fff', fontSize: 9, fontWeight: '900' },
   cardBody: { padding: 10 },
-  cardMeta: { fontSize: 10, fontWeight: '700', color: '#ec4899', marginBottom: 2 },
-  cardTitle: { fontSize: 12.5, fontWeight: '800', color: '#111827', marginBottom: 4 },
+  cardMeta: { fontSize: 10, fontWeight: '700', color: '#EC4899', marginBottom: 2 },
+  cardTitle: { fontSize: 12.5, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
-  priceText: { fontSize: 14, fontWeight: '900', color: '#ec4899' },
-  priceUnit: { fontSize: 10, color: '#6b7280' },
+  priceText: { fontSize: 14, fontWeight: '900', color: '#EC4899' },
+  priceUnit: { fontSize: 10, color: '#64748B' },
   detailBtn: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#E2E8F0',
     borderRadius: 10,
     paddingVertical: 6,
     alignItems: 'center',
     marginBottom: 6,
   },
-  detailBtnText: { fontSize: 11, fontWeight: '700', color: '#374151' },
+  detailBtnText: { fontSize: 11, fontWeight: '700', color: '#334155' },
   addBtn: {
-    backgroundColor: '#ec4899',
+    backgroundColor: '#EC4899',
     borderRadius: 10,
     paddingVertical: 7,
     alignItems: 'center',
   },
-  addBtnDisabled: { backgroundColor: '#f3f4f6' },
+  addBtnDisabled: { backgroundColor: '#F1F5F9' },
   addBtnText: { fontSize: 11, fontWeight: '800', color: '#fff' },
 });

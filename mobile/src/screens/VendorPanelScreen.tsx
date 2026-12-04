@@ -12,9 +12,9 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
-import { resolveImageUrl } from '../config/api';
+import { getCleanProductImage } from '../utils/cleanImages';
+import { AppIcon } from '../components/AppIcons';
 import { Product } from '../types';
 
 const TILE_BRANDS = ['Kajaria', 'CERA', 'Somany', 'Johnson', 'Orientbell'];
@@ -203,11 +203,11 @@ export const VendorPanelScreen: React.FC = () => {
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity style={styles.switchBtn} onPress={() => setShowLogin(true)}>
-            <Ionicons name="person-outline" size={15} color="#374151" />
+            <AppIcon name="user" size={15} color="#374151" />
             <Text style={styles.switchBtnText}>Switch</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.addBtn} onPress={() => setAddOpen(true)}>
-            <Ionicons name="add" size={16} color="#fff" />
+            <AppIcon name="plus" size={16} color="#fff" />
             <Text style={styles.addBtnText}>Add Product</Text>
           </TouchableOpacity>
         </View>
@@ -241,7 +241,7 @@ export const VendorPanelScreen: React.FC = () => {
       >
         {products.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="cube-outline" size={36} color="#cbd5e1" />
+            <AppIcon name="cube" size={36} color="#cbd5e1" />
             <Text style={styles.emptyText}>
               {loading ? 'Loading vendor catalog...' : 'No products submitted yet.'}
             </Text>
@@ -250,7 +250,7 @@ export const VendorPanelScreen: React.FC = () => {
           products.map((p) => (
             <View key={p.id} style={styles.prodCard}>
               <Image
-                source={{ uri: resolveImageUrl(p.image, apiBaseUrl) }}
+                source={{ uri: getCleanProductImage(p, apiBaseUrl) }}
                 style={styles.prodImg}
               />
               <View style={{ flex: 1 }}>
@@ -304,7 +304,7 @@ export const VendorPanelScreen: React.FC = () => {
         <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setAddOpen(false)}>
-              <Ionicons name="close" size={22} color="#111827" />
+              <AppIcon name="close" size={22} color="#111827" />
             </TouchableOpacity>
             <Text style={styles.title}>Add {category === 'Tiles' ? 'Tile' : category} Product</Text>
             <View style={{ width: 22 }} />

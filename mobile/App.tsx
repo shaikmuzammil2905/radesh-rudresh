@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Platform, StatusBar as RNStatusBar } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useFonts } from 'expo-font';
-import { Ionicons } from '@expo/vector-icons';
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
 import { SplashScreenView } from './src/components/SplashScreenView';
+import { AppIcon, AppIconName } from './src/components/AppIcons';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ProductsScreen } from './src/screens/ProductsScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
@@ -20,14 +19,13 @@ import { ActiveTab } from './src/types';
 const TABS: {
   id: ActiveTab;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  activeIcon: keyof typeof Ionicons.glyphMap;
+  icon: AppIconName;
 }[] = [
-  { id: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { id: 'products', label: 'Catalog', icon: 'grid-outline', activeIcon: 'grid' },
-  { id: 'workers', label: 'Artisans', icon: 'construct-outline', activeIcon: 'construct' },
-  { id: 'orders', label: 'Orders', icon: 'bag-handle-outline', activeIcon: 'bag-handle' },
-  { id: 'notifications', label: 'Alerts', icon: 'notifications-outline', activeIcon: 'notifications' },
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'products', label: 'Catalog', icon: 'grid' },
+  { id: 'workers', label: 'Artisans', icon: 'hardhat' },
+  { id: 'orders', label: 'Orders', icon: 'package' },
+  { id: 'notifications', label: 'Alerts', icon: 'bell' },
 ];
 
 const AppShell: React.FC = () => {
@@ -36,9 +34,6 @@ const AppShell: React.FC = () => {
   const [role, setRole] = useState<'customer' | 'vendor' | 'worker'>('customer');
   const [showSplash, setShowSplash] = useState(true);
   const insets = useSafeAreaInsets();
-
-  // Guarantee Ionicons font is loaded in release APK builds
-  useFonts(Ionicons.font);
 
   const topPadding =
     Platform.OS === 'android'
@@ -84,7 +79,7 @@ const AppShell: React.FC = () => {
           }}
           style={[styles.banner, { top: topPadding + 48 }]}
         >
-          <Ionicons name="notifications" size={18} color="#fff" />
+          <AppIcon name="bell" size={18} color="#ffffff" />
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle} numberOfLines={1}>
               {inAppBanner.title}
@@ -94,7 +89,7 @@ const AppShell: React.FC = () => {
             </Text>
           </View>
           <TouchableOpacity onPress={dismissBanner}>
-            <Ionicons name="close" size={18} color="#fff" />
+            <AppIcon name="close" size={18} color="#ffffff" />
           </TouchableOpacity>
         </TouchableOpacity>
       )}
@@ -128,9 +123,9 @@ const AppShell: React.FC = () => {
                 style={styles.tabItem}
               >
                 <View>
-                  <Ionicons
-                    name={active ? t.activeIcon : t.icon}
-                    size={22}
+                  <AppIcon
+                    name={t.icon}
+                    size={21}
                     color={active ? '#EC4899' : '#64748B'}
                   />
                   {t.id === 'notifications' && unreadCount > 0 && (

@@ -10,17 +10,18 @@ import {
   StyleSheet,
   RefreshControl,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
 import { resolveImageUrl } from '../config/api';
+import { CLEAN_CATEGORY_IMAGES, HERO_BANNER_IMAGE, getCleanProductImage } from '../utils/cleanImages';
+import { AppIcon } from '../components/AppIcons';
 import { ProductCategory } from '../types';
 
 const CATEGORIES: { id: ProductCategory; label: string; image: string }[] = [
-  { id: 'Marble', label: 'Marble', image: '/assets/cat_marble.png' },
-  { id: 'Granite', label: 'Granite', image: '/assets/cat_granite.png' },
-  { id: 'Tiles', label: 'Tiles', image: '/assets/cat_tiles.png' },
-  { id: 'Natural Stone', label: 'Natural Stone', image: '/assets/cat_natural_stones_grand.png' },
-  { id: 'Quartz', label: 'Quartz', image: '/assets/cat_quartz.png' },
+  { id: 'Marble', label: 'Marble', image: CLEAN_CATEGORY_IMAGES.Marble },
+  { id: 'Granite', label: 'Granite', image: CLEAN_CATEGORY_IMAGES.Granite },
+  { id: 'Tiles', label: 'Tiles', image: CLEAN_CATEGORY_IMAGES.Tiles },
+  { id: 'Natural Stone', label: 'Natural Stone', image: CLEAN_CATEGORY_IMAGES['Natural Stone'] },
+  { id: 'Quartz', label: 'Quartz', image: CLEAN_CATEGORY_IMAGES.Quartz },
 ];
 
 export const HomeScreen: React.FC = () => {
@@ -71,7 +72,7 @@ export const HomeScreen: React.FC = () => {
             onPress={() => setModalScreen('cart')}
             accessibilityLabel="Cart"
           >
-            <Ionicons name="bag-handle-outline" size={20} color="#0F172A" />
+            <AppIcon name="bag" size={20} color="#0F172A" />
             {cartCount > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cartCount}</Text>
@@ -81,9 +82,9 @@ export const HomeScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.iconBtn}
             onPress={() => setActiveTab('notifications')}
-            accessibilityLabel="Alerts and Profile"
+            accessibilityLabel="Account and Alerts"
           >
-            <Ionicons name="person-circle-outline" size={22} color="#0F172A" />
+            <AppIcon name="user" size={20} color="#0F172A" />
             {unreadCount > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -95,7 +96,7 @@ export const HomeScreen: React.FC = () => {
 
       {/* Search Bar */}
       <View style={styles.searchWrap}>
-        <Ionicons name="search-outline" size={18} color="#94A3B8" />
+        <AppIcon name="search" size={18} color="#94A3B8" />
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -106,14 +107,14 @@ export const HomeScreen: React.FC = () => {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={18} color="#94A3B8" />
+            <AppIcon name="close" size={18} color="#94A3B8" />
           </TouchableOpacity>
         )}
       </View>
 
       {/* Full-Bleed Architectural Hero Banner */}
       <ImageBackground
-        source={{ uri: resolveImageUrl('/assets/hero_slide_1.png', apiBaseUrl) }}
+        source={{ uri: HERO_BANNER_IMAGE }}
         style={styles.heroBanner}
         imageStyle={styles.heroBgImage}
       >
@@ -157,7 +158,12 @@ export const HomeScreen: React.FC = () => {
           <Text style={styles.seeAll}>See All</Text>
         </TouchableOpacity>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.catScroll}
+        contentContainerStyle={styles.catScrollContent}
+      >
         {CATEGORIES.map((cat) => (
           <TouchableOpacity
             key={cat.id}
@@ -168,7 +174,7 @@ export const HomeScreen: React.FC = () => {
             }}
           >
             <Image
-              source={{ uri: resolveImageUrl(cat.image, apiBaseUrl) }}
+              source={{ uri: cat.image }}
               style={styles.catThumb}
             />
             <Text style={styles.catLabel} numberOfLines={2}>
@@ -203,7 +209,7 @@ export const HomeScreen: React.FC = () => {
             >
               <View style={styles.cardImgWrap}>
                 <Image
-                  source={{ uri: resolveImageUrl(p.image, apiBaseUrl) }}
+                  source={{ uri: getCleanProductImage(p, apiBaseUrl) }}
                   style={styles.cardImg}
                 />
                 <View style={styles.qualityTag}>
@@ -221,7 +227,7 @@ export const HomeScreen: React.FC = () => {
                   {p.name}
                 </Text>
                 <View style={styles.ratingRow}>
-                  <Ionicons name="star" size={12} color="#F59E0B" />
+                  <AppIcon name="star" size={12} color="#F59E0B" />
                   <Text style={styles.ratingText}>{p.rating || 4.8}</Text>
                 </View>
                 <View style={styles.priceRow}>
@@ -232,7 +238,7 @@ export const HomeScreen: React.FC = () => {
                   style={styles.addBtn}
                   onPress={() => addToCart(p, 100)}
                 >
-                  <Ionicons name="cart-outline" size={14} color="#EC4899" />
+                  <AppIcon name="plus" size={13} color="#EC4899" />
                   <Text style={styles.addBtnText}>Add to Cart</Text>
                 </TouchableOpacity>
               </View>
@@ -249,7 +255,12 @@ export const HomeScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.workerScroll}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.workerScroll}
+        contentContainerStyle={styles.catScrollContent}
+      >
         {topWorkers.map((w) => (
           <TouchableOpacity
             key={w.id}
@@ -379,7 +390,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 15.5, fontWeight: '900', color: '#0F172A' },
   seeAll: { fontSize: 12, fontWeight: '700', color: '#EC4899' },
-  catScroll: { marginBottom: 20 },
+  catScroll: { marginHorizontal: -16, marginBottom: 20 },
+  catScrollContent: { paddingHorizontal: 16 },
   catChip: {
     backgroundColor: '#fff',
     borderRadius: 16,
@@ -388,11 +400,11 @@ const styles = StyleSheet.create({
     padding: 8,
     alignItems: 'center',
     marginRight: 10,
-    width: 92,
+    width: 96,
   },
   catThumb: {
-    width: 68,
-    height: 54,
+    width: 72,
+    height: 56,
     borderRadius: 12,
     backgroundColor: '#F1F5F9',
     marginBottom: 6,
@@ -452,7 +464,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   emptyText: { fontSize: 12, color: '#64748B', fontWeight: '600' },
-  workerScroll: { marginBottom: 12 },
+  workerScroll: { marginHorizontal: -16, marginBottom: 12 },
   workerCard: {
     width: 132,
     backgroundColor: '#fff',

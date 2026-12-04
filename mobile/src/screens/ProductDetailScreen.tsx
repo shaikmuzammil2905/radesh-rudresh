@@ -8,10 +8,10 @@ import {
   StyleSheet,
   Dimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
-import { resolveImageUrl } from '../config/api';
+import { getCleanProductImage } from '../utils/cleanImages';
 import { getProductSpecEntries } from '../utils/productSpecs';
+import { AppIcon } from '../components/AppIcons';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -49,19 +49,19 @@ export const ProductDetailScreen: React.FC = () => {
       {/* Top Bar */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.topBtn} onPress={() => setModalScreen(null)}>
-          <Ionicons name="arrow-back" size={20} color="#111827" />
+          <AppIcon name="back" size={20} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.topTitle}>Product Details</Text>
         <View style={styles.topRight}>
           <TouchableOpacity style={styles.topBtn} onPress={() => toggleWishlist(selectedProduct.id)}>
-            <Ionicons
-              name={isFav ? 'heart' : 'heart-outline'}
+            <AppIcon
+              name={isFav ? 'heart-filled' : 'heart'}
               size={20}
               color={isFav ? '#ec4899' : '#111827'}
             />
           </TouchableOpacity>
           <TouchableOpacity style={styles.topBtn} onPress={() => setModalScreen('cart')}>
-            <Ionicons name="bag-outline" size={20} color="#111827" />
+            <AppIcon name="bag" size={20} color="#111827" />
           </TouchableOpacity>
         </View>
       </View>
@@ -80,7 +80,7 @@ export const ProductDetailScreen: React.FC = () => {
           {gallery.map((img, i) => (
             <Image
               key={`${img}-${i}`}
-              source={{ uri: resolveImageUrl(img, apiBaseUrl) }}
+              source={{ uri: i === 0 ? getCleanProductImage(selectedProduct, apiBaseUrl) : getCleanProductImage({ ...selectedProduct, image: img }, apiBaseUrl) }}
               style={styles.heroImg}
             />
           ))}
@@ -95,7 +95,10 @@ export const ProductDetailScreen: React.FC = () => {
                 onPress={() => setActiveIdx(idx)}
                 style={[styles.thumbBox, activeIdx === idx && styles.thumbBoxActive]}
               >
-                <Image source={{ uri: resolveImageUrl(img, apiBaseUrl) }} style={styles.thumbImg} />
+                <Image
+                  source={{ uri: idx === 0 ? getCleanProductImage(selectedProduct, apiBaseUrl) : getCleanProductImage({ ...selectedProduct, image: img }, apiBaseUrl) }}
+                  style={styles.thumbImg}
+                />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -129,7 +132,7 @@ export const ProductDetailScreen: React.FC = () => {
           </View>
 
           <View style={styles.ratingRow}>
-            <Ionicons name="star" size={15} color="#f59e0b" />
+            <AppIcon name="star" size={15} color="#f59e0b" />
             <Text style={styles.ratingVal}>{selectedProduct.rating}</Text>
             <Text style={styles.ratingCnt}>({selectedProduct.reviewCount} Reviews)</Text>
           </View>
@@ -165,14 +168,14 @@ export const ProductDetailScreen: React.FC = () => {
                   style={styles.stepBtn}
                   onPress={() => setAreaSqFt((prev) => Math.max(10, prev - 25))}
                 >
-                  <Ionicons name="remove" size={16} color="#374151" />
+                  <AppIcon name="minus" size={16} color="#374151" />
                 </TouchableOpacity>
                 <Text style={styles.stepVal}>{areaSqFt} Sq.ft</Text>
                 <TouchableOpacity
                   style={[styles.stepBtn, styles.stepBtnAdd]}
                   onPress={() => setAreaSqFt((prev) => prev + 25)}
                 >
-                  <Ionicons name="add" size={16} color="#ec4899" />
+                  <AppIcon name="plus" size={16} color="#ec4899" />
                 </TouchableOpacity>
               </View>
             </View>

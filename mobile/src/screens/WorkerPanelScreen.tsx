@@ -9,8 +9,8 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
+import { AppIcon } from '../components/AppIcons';
 
 interface WorkerJob {
   id: string;
@@ -109,7 +109,7 @@ export const WorkerPanelScreen: React.FC = () => {
       >
         {jobs.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="hammer-outline" size={36} color="#cbd5e1" />
+            <AppIcon name="hardhat" size={36} color="#cbd5e1" />
             <Text style={styles.emptyText}>
               {loading ? 'Loading jobs...' : 'No site jobs assigned yet.'}
             </Text>

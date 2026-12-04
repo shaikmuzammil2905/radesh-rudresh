@@ -9,10 +9,10 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useMobileApp } from '../context/MobileAppContext';
-import { resolveImageUrl } from '../config/api';
+import { getCleanProductImage } from '../utils/cleanImages';
 import { getProductSpecEntries } from '../utils/productSpecs';
+import { AppIcon } from '../components/AppIcons';
 
 export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mode }) => {
   const {
@@ -60,7 +60,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
           style={styles.backBtn}
           onPress={() => setModalScreen(mode === 'checkout' ? 'cart' : null)}
         >
-          <Ionicons name="arrow-back" size={20} color="#111827" />
+          <AppIcon name="back" size={20} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.topTitle}>
           {mode === 'checkout' ? 'Checkout & Delivery' : `Your Cart (${cart.length})`}
@@ -70,7 +70,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
 
       {cart.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Ionicons name="bag-outline" size={48} color="#cbd5e1" />
+          <AppIcon name="bag" size={44} color="#cbd5e1" />
           <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
           <Text style={styles.emptySub}>Explore marbles, tiles &amp; stones to add to cart.</Text>
           <TouchableOpacity
@@ -91,7 +91,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
                 <View key={item.product.id} style={styles.cartCard}>
                   <View style={styles.cartRow}>
                     <Image
-                      source={{ uri: resolveImageUrl(item.product.image, apiBaseUrl) }}
+                      source={{ uri: getCleanProductImage(item.product, apiBaseUrl) }}
                       style={styles.itemImg}
                     />
                     <View style={styles.itemInfo}>
@@ -100,7 +100,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
                           {item.product.name}
                         </Text>
                         <TouchableOpacity onPress={() => removeFromCart(item.product.id)}>
-                          <Ionicons name="trash-outline" size={17} color="#ef4444" />
+                          <AppIcon name="trash" size={17} color="#ef4444" />
                         </TouchableOpacity>
                       </View>
                       <Text style={styles.itemPrice}>₹{item.product.pricePerSqFt} / Sq.ft</Text>
@@ -124,14 +124,14 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
                         style={styles.stepBtn}
                         onPress={() => updateCartQty(item.product.id, Math.max(10, item.areaSqFt - 25))}
                       >
-                        <Ionicons name="remove" size={14} color="#374151" />
+                        <AppIcon name="minus" size={14} color="#374151" />
                       </TouchableOpacity>
                       <Text style={styles.stepText}>{item.areaSqFt} Sq.ft</Text>
                       <TouchableOpacity
                         style={[styles.stepBtn, styles.stepBtnAdd]}
                         onPress={() => updateCartQty(item.product.id, item.areaSqFt + 25)}
                       >
-                        <Ionicons name="add" size={14} color="#ec4899" />
+                        <AppIcon name="plus" size={14} color="#ec4899" />
                       </TouchableOpacity>
                     </View>
                     <Text style={styles.lineTotal}>
@@ -173,7 +173,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
                   {cart.map((item) => (
                     <View key={item.product.id} style={styles.checkoutItem}>
                       <Image
-                        source={{ uri: resolveImageUrl(item.product.image, apiBaseUrl) }}
+                        source={{ uri: getCleanProductImage(item.product, apiBaseUrl) }}
                         style={styles.checkoutImg}
                       />
                       <View style={{ flex: 1 }}>
@@ -210,11 +210,9 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
                       onPress={() => setPaymentMethod(pm)}
                       style={[styles.pmRow, paymentMethod === pm && styles.pmRowActive]}
                     >
-                      <Ionicons
-                        name={paymentMethod === pm ? 'radio-button-on' : 'radio-button-off'}
-                        size={18}
-                        color={paymentMethod === pm ? '#ec4899' : '#9ca3af'}
-                      />
+                      <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: paymentMethod === pm ? '#ec4899' : '#9ca3af', alignItems: 'center', justifyContent: 'center' }}>
+                        {paymentMethod === pm && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#ec4899' }} />}
+                      </View>
                       <Text style={styles.pmText}>{pm}</Text>
                     </TouchableOpacity>
                   ))}
