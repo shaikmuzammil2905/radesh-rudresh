@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -23,11 +23,27 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
     setModalScreen,
     setActiveTab,
     placeOrder,
+    currentUser,
   } = useMobileApp();
 
-  const [siteAddress, setSiteAddress] = useState('Plot 42, Jubilee Hills, Hyderabad');
-  const [contactName, setContactName] = useState('Customer');
-  const [contactPhone, setContactPhone] = useState('9848012345');
+  const userPhone =
+    currentUser?.emailOrPhone && !currentUser.emailOrPhone.includes('@')
+      ? currentUser.emailOrPhone
+      : '';
+
+  const [siteAddress, setSiteAddress] = useState(currentUser?.address || '');
+  const [contactName, setContactName] = useState(currentUser?.name || '');
+  const [contactPhone, setContactPhone] = useState(userPhone);
+
+  useEffect(() => {
+    setSiteAddress(currentUser?.address || '');
+    setContactName(currentUser?.name || '');
+    setContactPhone(
+      currentUser?.emailOrPhone && !currentUser.emailOrPhone.includes('@')
+        ? currentUser.emailOrPhone
+        : ''
+    );
+  }, [currentUser]);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [placing, setPlacing] = useState(false);
 

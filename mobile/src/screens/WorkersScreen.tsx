@@ -76,12 +76,12 @@ export const WorkersScreen: React.FC = () => {
 };
 
 export const BookWorkerModal: React.FC = () => {
-  const { selectedWorker, setModalScreen, setActiveTab, bookWorker } = useMobileApp();
+  const { selectedWorker, setModalScreen, setActiveTab, bookWorker, currentUser } = useMobileApp();
   const [reqType, setReqType] = useState<'Per Day' | 'Per Hour'>('Per Day');
   const [numWorkers, setNumWorkers] = useState('1');
   const [date, setDate] = useState('Tomorrow');
   const [timeSlot, setTimeSlot] = useState('09:00 AM');
-  const [siteAddress, setSiteAddress] = useState('Plot 42, Jubilee Hills, Hyderabad');
+  const [siteAddress, setSiteAddress] = useState(currentUser?.address || '');
   const [submitting, setSubmitting] = useState(false);
 
   if (!selectedWorker) return null;
