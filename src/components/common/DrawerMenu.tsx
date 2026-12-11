@@ -204,12 +204,12 @@ export const DrawerMenu: React.FC = () => {
           </button>
 
           <a
-            href="/logins"
+            href="/vendor/login"
             className="w-full flex items-center justify-between p-2 rounded-xl text-gray-600 hover:text-brand-600 hover:bg-pink-50/60 font-semibold transition"
           >
             <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-brand-500" />
-              <span>All Portal Logins</span>
+              <Building2 className="w-4 h-4 text-brand-500" />
+              <span>Vendor Login</span>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
           </a>
