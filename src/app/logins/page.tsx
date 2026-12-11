@@ -185,42 +185,10 @@ export default function AllLoginsPage() {
                     ))}
                   </div>
 
-                  {/* Quick Credentials Box */}
-                  <div className="bg-slate-50 rounded-2xl p-3 border border-gray-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-[11px] text-gray-500 font-bold uppercase tracking-wider">
-                      <span>Verified Demo Credentials</span>
-                      <button
-                        onClick={() =>
-                          copyCreds(portal.title, `${portal.emailOrPhone} | ${portal.password}`)
-                        }
-                        className="text-brand-600 hover:text-brand-700 flex items-center gap-1 text-[10px] font-bold cursor-pointer"
-                      >
-                        {copiedKey === portal.title ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-600" />
-                            <span className="text-emerald-600">Copied!</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="space-y-1 font-mono text-[11.5px]">
-                      <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200">
-                        <span className="text-gray-500 font-sans text-[10px]">ID / Email:</span>
-                        <span className="text-gray-900 font-bold">{portal.emailOrPhone}</span>
-                      </div>
-                      {portal.password && (
-                        <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200">
-                          <span className="text-gray-500 font-sans text-[10px]">Password:</span>
-                          <span className="text-gray-900 font-bold">{portal.password}</span>
-                        </div>
-                      )}
-                    </div>
+                  {/* Protected Credentials Notice (never exposed without login) */}
+                  <div className="bg-slate-50 rounded-2xl p-3 border border-gray-200 text-[11px] text-gray-600 flex items-center gap-2">
+                    <Lock className="w-3.5 h-3.5 text-brand-500 shrink-0" />
+                    <span>Sign in with your verified account credentials to access this portal.</span>
                   </div>
                 </div>
 

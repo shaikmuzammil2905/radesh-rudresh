@@ -34,13 +34,36 @@ export const OrdersAndBookingsScreen: React.FC = () => {
     cancelBooking,
     cancelOrder,
     navigateTo,
-    setSelectedProduct
+    setSelectedProduct,
+    isLoggedIn,
+    setIsAuthModalOpen,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'products' | 'workers'>('products');
   const [selectedOrder, setSelectedOrder] = useState<ProductOrder | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<WorkerBooking | null>(null);
   const [ratingModal, setRatingModal] = useState<string | null>(null);
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-24">
+        <Header title="Orders & Bookings" showBack={true} showCart={true} />
+        <div className="p-6 max-w-md mx-auto mt-10 bg-white rounded-3xl border border-slate-200 text-center space-y-3 shadow-xs">
+          <Package className="w-10 h-10 text-brand-500 mx-auto" />
+          <h2 className="text-base font-black text-slate-900">Sign In Required</h2>
+          <p className="text-xs text-slate-500">
+            Please log in with your account to view your orders, deliveries, and artisan bookings.
+          </p>
+          <button
+            onClick={() => setIsAuthModalOpen(true)}
+            className="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-bold"
+          >
+            Login / Sign Up
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Auto-poll latest order state from server so customer sees live admin status & GPS updates
   useEffect(() => {

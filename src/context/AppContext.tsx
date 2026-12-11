@@ -115,8 +115,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('All');
   const [selectedWorkerCategory, setSelectedWorkerCategory] = useState<WorkerCategory | 'All'>('All');
   
-  const [lastConfirmedBooking, setLastConfirmedBooking] = useState<WorkerBooking | null>(INITIAL_BOOKINGS[0]);
-  const [lastConfirmedOrder, setLastConfirmedOrder] = useState<ProductOrder | null>(INITIAL_ORDERS[0]);
+  const [lastConfirmedBooking, setLastConfirmedBooking] = useState<WorkerBooking | null>(null);
+  const [lastConfirmedOrder, setLastConfirmedOrder] = useState<ProductOrder | null>(null);
   
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('Hyderabad, Telangana');
@@ -150,72 +150,80 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [refreshProducts]);
 
-  // Sync customer orders from backend so Admin status & tracking updates appear immediately
-  const refreshOrders = useCallback(async () => {
+  // Auth (never auto-login; verified via /api/auth/session)
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userName, setUserName] = useState('');
+  const [userPhone, setUserPhone] = useState('');
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  // Orders & Bookings (empty until authenticated)
+  const [orders, setOrders] = useState<ProductOrder[]>([]);
+  const [bookings, setBookings] = useState<WorkerBooking[]>([]);
+
+  // Addresses & Notifications (empty until authenticated)
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState<Address>(SAVED_ADDRESSES[0]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  const fetchScopedUserData = useCallback(async () => {
     try {
-      const res = await fetch('/api/cms/orders', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.orders) && data.orders.length > 0) {
-          setOrders(data.orders);
+      const [ordRes, notifRes] = await Promise.all([
+        fetch('/api/cms/orders', { cache: 'no-store' }),
+        fetch('/api/notifications/push', { cache: 'no-store' }),
+      ]);
+      if (ordRes.ok) {
+        const data = await ordRes.json();
+        if (data.success) {
+          setOrders(Array.isArray(data.orders) ? data.orders : []);
+          setBookings(Array.isArray(data.bookings) ? data.bookings : []);
+        }
+      }
+      if (notifRes.ok) {
+        const nData = await notifRes.json();
+        if (nData.success && Array.isArray(nData.notifications)) {
+          setNotifications(nData.notifications);
         }
       }
     } catch {}
   }, []);
 
+  // Verify server session on mount
   useEffect(() => {
-    refreshOrders();
-    const interval = setInterval(refreshOrders, 6000);
-    return () => clearInterval(interval);
-  }, [refreshOrders]);
-  
-  // Cart
-  const [cart, setCart] = useState<CartItem[]>([
-    { product: INITIAL_PRODUCTS[0], areaSqFt: 100 },
-    { product: INITIAL_PRODUCTS[1], areaSqFt: 100 }
-  ]);
-  
-  // Wishlist
-  const [wishlist, setWishlist] = useState<string[]>(['prod-1', 'prod-3']);
-  
-  // Orders & Bookings
-  const [orders, setOrders] = useState<ProductOrder[]>(INITIAL_ORDERS);
-  const [bookings, setBookings] = useState<WorkerBooking[]>(INITIAL_BOOKINGS);
-
-  // Sync real database orders and bookings on mount and interval
-  useEffect(() => {
-    const syncDbOrders = async () => {
+    (async () => {
       try {
-        const res = await fetch('/api/cms/orders');
+        const res = await fetch('/api/auth/session', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data.orders) && data.orders.length > 0) {
-            setOrders(data.orders);
-          }
-          if (Array.isArray(data.bookings) && data.bookings.length > 0) {
-            setBookings(data.bookings);
+          if (data.authenticated && data.user) {
+            setIsLoggedIn(true);
+            setUserName(data.user.name || 'User');
+            setUserPhone(data.user.phone || data.user.email || '');
+            await fetchScopedUserData();
           }
         }
       } catch {}
-    };
-    syncDbOrders();
-    const interval = setInterval(syncDbOrders, 5000);
+    })();
+  }, [fetchScopedUserData]);
+
+  // Poll scoped orders & notifications ONLY when logged in
+  const refreshOrders = useCallback(async () => {
+    if (!isLoggedIn) return;
+    await fetchScopedUserData();
+  }, [isLoggedIn, fetchScopedUserData]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    refreshOrders();
+    const interval = setInterval(refreshOrders, 6000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isLoggedIn, refreshOrders]);
   
-  // Addresses
-  const [addresses, setAddresses] = useState<Address[]>(SAVED_ADDRESSES);
-  const [selectedAddress, setSelectedAddress] = useState<Address>(SAVED_ADDRESSES[0]);
+  // Cart (empty by default until user adds items)
+  const [cart, setCart] = useState<CartItem[]>([]);
   
-  // Notifications
-  const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
-  
-  // Auth
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [userName, setUserName] = useState('Muzammil Shaik');
-  const [userPhone, setUserPhone] = useState('+91 99887 76655');
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  // Wishlist
+  const [wishlist, setWishlist] = useState<string[]>([]);
 
   const navigateTo = (screen: ActiveScreen) => {
     if (screen === currentScreen) {
@@ -403,10 +411,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUserPhone(phone);
     setUserName(name);
     setIsAuthModalOpen(false);
+    fetchScopedUserData();
   };
 
   const logoutUser = () => {
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setIsLoggedIn(false);
+    setUserName('');
+    setUserPhone('');
+    setOrders([]);
+    setBookings([]);
+    setNotifications([]);
+    setAddresses([]);
+    setLastConfirmedBooking(null);
+    setLastConfirmedOrder(null);
   };
 
   return (

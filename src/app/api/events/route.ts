@@ -1,14 +1,22 @@
 import { NextRequest } from 'next/server';
 import { subscribeRealtimeEvents, RealtimeEventPayload } from '@/lib/realtime';
 import { getNotifications } from '@/lib/db';
+import { getServerSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const targetRole = searchParams.get('role') || '';
-  const userId = searchParams.get('userId') || '';
+  const session = getServerSession();
+  if (!session) {
+    return new Response(JSON.stringify({ success: false, message: 'Authentication required.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const targetRole = session.role;
+  const userId = session.role === 'admin' ? '' : session.userId;
 
   const encoder = new TextEncoder();
   let lastSeenNotifTime = Date.now();

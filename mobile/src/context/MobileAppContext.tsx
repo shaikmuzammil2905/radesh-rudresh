@@ -161,7 +161,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [notifications, setNotifications] = useState<AppNotification[]>(DEFAULT_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [inAppBanner, setInAppBanner] = useState<InAppBanner | null>(null);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
 
@@ -203,10 +203,10 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const [prodRes, workRes, ordRes, notifRes, vendRes, partRes] = await Promise.all([
         fetch(`${base}/api/cms/products?storefront=true`, { cache: 'no-store' }).catch(() => null),
         fetch(`${base}/api/cms/workers`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${base}/api/cms/orders`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${base}/api/notifications/push`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${base}/api/cms/vendors`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${base}/api/cms/partners`, { cache: 'no-store' }).catch(() => null),
+        currentUser ? fetch(`${base}/api/cms/orders`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser ? fetch(`${base}/api/notifications/push`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/vendors`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/partners`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
       ]);
 
       if (vendRes && vendRes.ok && partRes && partRes.ok) {
@@ -340,7 +340,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       setLoading(false);
     }
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, currentUser]);
 
   useEffect(() => {
     (async () => {
@@ -361,12 +361,6 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         if (savedCart) setCart(JSON.parse(savedCart));
         if (savedWish) setWishlist(JSON.parse(savedWish));
-        if (savedNotifs !== null) {
-          const parsedNotifs = JSON.parse(savedNotifs);
-          if (Array.isArray(parsedNotifs)) setNotifications(parsedNotifs);
-        } else {
-          setNotifications(DEFAULT_NOTIFICATIONS);
-        }
         if (savedUsers) {
           const parsed: AppUser[] = JSON.parse(savedUsers);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -381,6 +375,10 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (u.role === 'vendor') setActivePanel('vendor');
             else if (u.role === 'worker') setActivePanel('worker');
             else if (u.role === 'admin') setActivePanel('admin');
+            if (savedNotifs !== null) {
+              const parsedNotifs = JSON.parse(savedNotifs);
+              if (Array.isArray(parsedNotifs)) setNotifications(parsedNotifs);
+            }
           }
         }
       } catch {}
@@ -913,10 +911,16 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const logoutUser = () => {
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    fetch(`${base}/api/auth/logout`, { method: 'POST' }).catch(() => {});
     setCurrentUser(null);
     setActivePanel('storefront');
     setAccountMenuOpen(false);
+    setOrders([]);
+    setBookings([]);
+    setNotifications([]);
     AsyncStorage.removeItem('rr_mobile_current_user').catch(() => {});
+    AsyncStorage.removeItem('rr_mobile_notifications').catch(() => {});
   };
 
   const approveUser = async (userId: string) => {

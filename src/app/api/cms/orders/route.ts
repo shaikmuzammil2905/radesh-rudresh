@@ -8,9 +8,11 @@ import {
   saveBooking,
   updateOrderStatusAndSchedule,
   updateOrderLiveLocation,
+  addNotification,
 } from '@/lib/db';
 import { OrderStatus } from '@/types';
 import { sendExpoPushNotification } from '@/lib/expoPush';
+import { getServerSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,8 +51,27 @@ const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
 };
 
+function normStr(val?: string | null): string {
+  return (val || '').trim().toLowerCase();
+}
+
+function phoneMatches(a?: string | null, b?: string | null): boolean {
+  const da = (a || '').replace(/\D/g, '');
+  const db = (b || '').replace(/\D/g, '');
+  if (da.length < 10 || db.length < 10) return false;
+  return da.slice(-10) === db.slice(-10);
+}
+
 export async function GET(req: Request) {
   try {
+    const session = getServerSession();
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required to view orders.', orders: [], bookings: [] },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get('id');
 
@@ -59,13 +80,50 @@ export async function GET(req: Request) {
       if (!order) {
         return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
       }
+      const isOwner =
+        session.role === 'admin' ||
+        (order as any).userId === session.userId ||
+        (session.email && normStr((order as any).customerEmail) === normStr(session.email)) ||
+        phoneMatches(order.customerPhone, session.phone);
+      if (!isOwner) {
+        return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
+      }
       return NextResponse.json({ success: true, order }, { headers: NO_STORE_HEADERS });
     }
 
-    const orders = await getOrders();
-    const bookings = await getBookings();
+    const [allOrders, allBookings] = await Promise.all([getOrders(), getBookings()]);
+
+    if (session.role === 'admin') {
+      return NextResponse.json(
+        { success: true, orders: allOrders || [], bookings: allBookings || [] },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const scopedOrders = (allOrders || []).filter((o: any) => {
+      if (session.role === 'vendor') {
+        return Array.isArray(o.items) && o.items.some((it: any) => it.product?.vendorId === session.userId);
+      }
+      return (
+        o.userId === session.userId ||
+        (session.email && normStr(o.customerEmail) === normStr(session.email)) ||
+        phoneMatches(o.customerPhone, session.phone)
+      );
+    });
+
+    const scopedBookings = (allBookings || []).filter((b: any) => {
+      if (session.role === 'worker') {
+        return b.workerId === session.userId;
+      }
+      return (
+        b.userId === session.userId ||
+        (session.email && normStr(b.customerEmail) === normStr(session.email)) ||
+        phoneMatches(b.customerPhone, session.phone)
+      );
+    });
+
     return NextResponse.json(
-      { success: true, orders: orders || [], bookings: bookings || [] },
+      { success: true, orders: scopedOrders, bookings: scopedBookings },
       { headers: NO_STORE_HEADERS }
     );
   } catch (err: any) {
@@ -75,14 +133,36 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const session = getServerSession();
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: 'Please sign in before placing an order or booking.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     if (body.type === 'booking') {
-      const saved = await saveBooking(body.booking);
+      const bookingPayload = {
+        ...body.booking,
+        userId: session.userId,
+        customerEmail: session.email,
+        customerPhone: body.booking?.customerPhone || session.phone,
+      };
+      const saved = await saveBooking(bookingPayload);
+      await addNotification({
+        targetRole: 'customer',
+        targetUserId: session.userId,
+        eventType: 'booking.created',
+        title: 'Worker Booking Confirmed',
+        message: `Your booking for ${saved?.workerName || 'Artisan'} (${saved?.category || 'Service'}) has been placed.`,
+        referenceId: saved?.id,
+      });
       sendExpoPushNotification({
         title: 'Worker Booking Confirmed',
         body: `Your booking for ${saved?.workerName || 'Artisan'} (${saved?.category || 'Service'}) has been placed.`,
         type: 'booking',
-        data: { referenceId: saved?.id },
+        data: { referenceId: saved?.id, userId: session.userId },
       }).catch(() => {});
       try {
         revalidatePath('/admin/orders');
@@ -90,12 +170,26 @@ export async function POST(req: Request) {
       } catch {}
       return NextResponse.json({ success: true, booking: saved });
     } else {
-      const saved = await saveOrder(body.order);
+      const orderPayload = {
+        ...body.order,
+        userId: session.userId,
+        customerEmail: session.email,
+        customerPhone: body.order?.customerPhone || session.phone,
+      };
+      const saved = await saveOrder(orderPayload);
+      await addNotification({
+        targetRole: 'customer',
+        targetUserId: session.userId,
+        eventType: 'order.created',
+        title: 'Order Placed Successfully',
+        message: `Order ${saved?.id || ''} for ₹${saved?.totalAmount?.toLocaleString('en-IN') || ''} has been received.`,
+        referenceId: saved?.id,
+      });
       sendExpoPushNotification({
         title: 'Order Placed Successfully',
         body: `Order ${saved?.id || ''} for ₹${saved?.totalAmount?.toLocaleString('en-IN') || ''} has been received.`,
         type: 'order',
-        data: { referenceId: saved?.id },
+        data: { referenceId: saved?.id, userId: session.userId },
       }).catch(() => {});
       try {
         revalidatePath('/admin/orders');

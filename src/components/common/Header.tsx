@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Menu, ShoppingBag, ArrowLeft, Heart, PhoneCall, HelpCircle } from 'lucide-react';
+import { Menu, ShoppingBag, ArrowLeft, Heart, PhoneCall, HelpCircle, LogIn, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { ActiveScreen } from '@/types';
 
@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   showHelp = false,
   variant = 'standard'
 }) => {
-  const { cartCount, navigateTo, goBack, wishlist, setIsDrawerOpen } = useApp();
+  const { cartCount, navigateTo, goBack, wishlist, setIsDrawerOpen, isLoggedIn, userName, setIsAuthModalOpen } = useApp();
 
   const handleBack = () => {
     if (onBack) {
@@ -59,19 +59,39 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </div>
 
-        {/* Cart Button */}
-        <button
-          onClick={() => navigateTo('cart')}
-          aria-label="View shopping cart"
-          className="relative p-2 -mr-2 text-gray-800 hover:text-brand-500 rounded-full active:scale-95 transition-all"
-        >
-          <ShoppingBag className="w-6 h-6 stroke-[2]" />
-          {cartCount > 0 && (
-            <span className="absolute top-1 right-1 bg-brand-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs animate-scale-in">
-              {cartCount}
-            </span>
+        {/* Right Actions: Login / User + Cart Button */}
+        <div className="flex items-center gap-1.5">
+          {isLoggedIn ? (
+            <button
+              onClick={() => setIsDrawerOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-[11px] font-bold"
+            >
+              <User className="w-3.5 h-3.5 text-brand-500" />
+              <span className="max-w-[72px] truncate">{userName || 'Account'}</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsAuthModalOpen(true)}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs transition"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Login</span>
+            </button>
           )}
-        </button>
+
+          <button
+            onClick={() => navigateTo('cart')}
+            aria-label="View shopping cart"
+            className="relative p-2 -mr-1 text-gray-800 hover:text-brand-500 rounded-full active:scale-95 transition-all"
+          >
+            <ShoppingBag className="w-6 h-6 stroke-[2]" />
+            {cartCount > 0 && (
+              <span className="absolute top-1 right-1 bg-brand-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs animate-scale-in">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
       </header>
     );
   }

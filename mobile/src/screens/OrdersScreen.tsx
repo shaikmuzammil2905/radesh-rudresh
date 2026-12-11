@@ -3,8 +3,30 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl } 
 import { useMobileApp } from '../context/MobileAppContext';
 
 export const OrdersScreen: React.FC = () => {
-  const { orders, bookings, loading, refreshAll } = useMobileApp();
+  const { orders, bookings, loading, refreshAll, currentUser, setAuthModalOpen } = useMobileApp();
   const [tab, setTab] = useState<'orders' | 'bookings'>('orders');
+
+  if (!currentUser) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Orders &amp; Bookings</Text>
+        </View>
+        <View style={{ padding: 24, margin: 16, backgroundColor: '#FFF', borderRadius: 16, alignItems: 'center', gap: 10 }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>Sign In Required</Text>
+          <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
+            Please sign in to view orders and bookings specific to your account.
+          </Text>
+          <TouchableOpacity
+            onPress={() => setAuthModalOpen(true)}
+            style={{ backgroundColor: '#ec4899', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}
+          >
+            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>Login / Sign Up</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

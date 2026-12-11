@@ -121,6 +121,30 @@ export function getServerSession(): SessionPayload | null {
 // Simple sliding-window rate limiter for auth & registration endpoints
 const rateMap = new Map<string, { count: number; resetAt: number }>();
 
+export function signPurposeToken(payload: Record<string, unknown>, ttlMs: number): string {
+  const full = { ...payload, exp: Date.now() + ttlMs };
+  const data = Buffer.from(JSON.stringify(full)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+export function verifyPurposeToken<T = Record<string, any>>(token: string | undefined | null): T | null {
+  if (!token || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  if (!data || !sig) return null;
+  const expectedSig = crypto.createHmac('sha256', SECRET).update(data).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as T & { exp?: number };
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function checkRateLimit(key: string, maxRequests = 30, windowMs = 60_000): boolean {
   const now = Date.now();
   const entry = rateMap.get(key);

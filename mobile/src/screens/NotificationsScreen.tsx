@@ -5,6 +5,8 @@ import { AppIcon } from '../components/AppIcons';
 
 export const NotificationsScreen: React.FC = () => {
   const {
+    currentUser,
+    setAuthModalOpen,
     notifications,
     markNotificationRead,
     markAllNotificationsRead,
@@ -12,6 +14,23 @@ export const NotificationsScreen: React.FC = () => {
     restoreNotifications,
     setActiveTab,
   } = useMobileApp();
+
+  if (!currentUser) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.emptyCard}>
+          <AppIcon name="bell" size={32} color="#EC4899" />
+          <Text style={styles.emptyTitle}>Sign In Required</Text>
+          <Text style={styles.emptySub}>
+            Please sign in to view notifications specific to your account.
+          </Text>
+          <TouchableOpacity onPress={() => setAuthModalOpen(true)} style={styles.emptyRestoreBtn}>
+            <Text style={styles.emptyRestoreText}>Login / Sign Up</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>

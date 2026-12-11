@@ -2,23 +2,44 @@ import { NextResponse } from 'next/server';
 import {
   getRegisteredExpoTokens,
   registerExpoPushToken,
-  getBroadcastNotifications,
   sendExpoPushNotification,
 } from '@/lib/expoPush';
+import { getNotifications } from '@/lib/db';
+import { getServerSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
   try {
-    const [tokens, notifications] = await Promise.all([
-      getRegisteredExpoTokens(),
-      getBroadcastNotifications(),
-    ]);
+    const session = getServerSession();
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required.', notifications: [] },
+        { status: 401 }
+      );
+    }
+
+    const notifications = await getNotifications({
+      targetRole: session.role,
+      targetUserId: session.role === 'admin' ? undefined : session.userId,
+    });
+
     return NextResponse.json({
       success: true,
-      registeredDevices: tokens.length,
-      notifications,
+      notifications: notifications.map((n) => ({
+        id: n.id,
+        title: n.title,
+        message: n.message,
+        type: n.eventType.includes('booking')
+          ? 'booking'
+          : n.eventType.includes('order')
+          ? 'order'
+          : 'system',
+        timestamp: n.createdAt,
+        referenceId: n.referenceId,
+        read: n.read,
+      })),
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message }, { status: 500 });
@@ -27,6 +48,14 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const session = getServerSession();
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const action = body.action || (body.token ? 'register' : 'send');
 
@@ -47,6 +76,13 @@ export async function POST(req: Request) {
         success: true,
         registeredDevices: tokens.length,
       });
+    }
+
+    if (session.role !== 'admin') {
+      return NextResponse.json(
+        { success: false, message: 'Only Admin can send push notifications.' },
+        { status: 403 }
+      );
     }
 
     if (!body.title || !body.body) {
