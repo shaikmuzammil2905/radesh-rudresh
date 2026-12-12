@@ -30,3 +30,7 @@ Thumbs.db
 .idea/
 *.tsbuildinfo
 image copy*.png
+
+# Sensitive key files
+rzp-key*.csv
+*.pem
