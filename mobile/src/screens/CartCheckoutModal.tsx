@@ -24,6 +24,9 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
     setActiveTab,
     placeOrder,
     currentUser,
+    setAuthModalOpen,
+    refreshCheckoutProfile,
+    updateUserProfile,
   } = useMobileApp();
 
   const userPhone =
@@ -34,15 +37,28 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
   const [siteAddress, setSiteAddress] = useState(currentUser?.address || '');
   const [contactName, setContactName] = useState(currentUser?.name || '');
   const [contactPhone, setContactPhone] = useState(userPhone);
+  const [manualEdit, setManualEdit] = useState(false);
+  const [saveToProfile, setSaveToProfile] = useState(true);
 
   useEffect(() => {
-    setSiteAddress(currentUser?.address || '');
-    setContactName(currentUser?.name || '');
-    setContactPhone(
+    if (mode === 'checkout' && currentUser) {
+      refreshCheckoutProfile();
+    }
+  }, [mode, currentUser?.id, refreshCheckoutProfile]);
+
+  useEffect(() => {
+    const nextAddr = currentUser?.address || '';
+    const nextName = currentUser?.name || '';
+    const nextPhone =
       currentUser?.emailOrPhone && !currentUser.emailOrPhone.includes('@')
         ? currentUser.emailOrPhone
-        : ''
-    );
+        : '';
+    setSiteAddress((prev) => prev || nextAddr);
+    setContactName((prev) => prev || nextName);
+    setContactPhone((prev) => prev || nextPhone);
+    if (!nextAddr || !nextName || !nextPhone) {
+      setManualEdit(true);
+    }
   }, [currentUser]);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [placing, setPlacing] = useState(false);
@@ -53,12 +69,31 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
   const total = subtotal + gst + delivery;
 
   const handlePlaceOrder = async () => {
+    if (!currentUser) {
+      Alert.alert('Login Required', 'Please sign in before placing an order.');
+      setAuthModalOpen(true);
+      return;
+    }
     if (!siteAddress.trim() || !contactName.trim() || !contactPhone.trim()) {
       Alert.alert('Missing Details', 'Please enter site address, contact name, and phone.');
+      setManualEdit(true);
       return;
     }
     setPlacing(true);
-    const saved = await placeOrder({ siteAddress, contactName, contactPhone, paymentMethod });
+    if (saveToProfile) {
+      updateUserProfile({
+        name: contactName.trim(),
+        phone: contactPhone.trim(),
+        address: siteAddress.trim(),
+      });
+    }
+    const saved = await placeOrder({
+      siteAddress: siteAddress.trim(),
+      contactName: contactName.trim(),
+      contactPhone: contactPhone.trim(),
+      paymentMethod,
+      saveToProfile,
+    });
     setPlacing(false);
     if (saved) {
       Alert.alert('Order Placed!', `Order ${saved.id} has been placed successfully.`);
@@ -158,30 +193,90 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
               ))
             ) : (
               <View style={{ gap: 14 }}>
+                {!currentUser ? (
+                  <View style={[styles.formCard, { backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1 }]}>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: '#92400e' }}>Sign In Required to Checkout</Text>
+                    <Text style={{ fontSize: 11.5, color: '#78350f', marginTop: 4, marginBottom: 10 }}>
+                      Your cart is saved. Sign in to auto-fill your saved profile, phone, and delivery address.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { paddingVertical: 11 }]}
+                      onPress={() => setAuthModalOpen(true)}
+                    >
+                      <Text style={styles.primaryBtnText}>Login / Sign Up to Continue</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={[styles.formCard, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1 }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#047857' }}>LOGGED-IN PROFILE</Text>
+                      <TouchableOpacity onPress={() => setManualEdit((p) => !p)}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#047857', textDecorationLine: 'underline' }}>
+                          {manualEdit ? 'Use Saved' : 'Edit Manually'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 4 }}>
+                      {contactName || currentUser.name}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: '#374151', marginTop: 2 }}>
+                      Phone: {contactPhone || currentUser.emailOrPhone || 'Not provided'}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: '#374151', marginTop: 2 }}>
+                      Location: {siteAddress || 'Address required'}
+                    </Text>
+                  </View>
+                )}
+
                 <View style={styles.formCard}>
                   <Text style={styles.cardHeading}>1. DELIVERY SITE &amp; CONTACT</Text>
                   <Text style={styles.label}>Site Address *</Text>
                   <TextInput
                     value={siteAddress}
+                    editable={manualEdit || !siteAddress}
                     onChangeText={setSiteAddress}
-                    style={styles.input}
+                    style={[styles.input, !manualEdit && siteAddress ? { backgroundColor: '#f1f5f9', color: '#475569' } : null]}
                     placeholder="Full construction site address"
                   />
                   <Text style={styles.label}>Contact Name *</Text>
                   <TextInput
                     value={contactName}
+                    editable={manualEdit || !contactName}
                     onChangeText={setContactName}
-                    style={styles.input}
+                    style={[styles.input, !manualEdit && contactName ? { backgroundColor: '#f1f5f9', color: '#475569' } : null]}
                     placeholder="Receiver name"
                   />
                   <Text style={styles.label}>Phone Number *</Text>
                   <TextInput
                     value={contactPhone}
+                    editable={manualEdit || !contactPhone}
                     onChangeText={setContactPhone}
                     keyboardType="phone-pad"
-                    style={styles.input}
+                    style={[styles.input, !manualEdit && contactPhone ? { backgroundColor: '#f1f5f9', color: '#475569' } : null]}
                     placeholder="10-digit mobile number"
                   />
+                  <TouchableOpacity
+                    onPress={() => setSaveToProfile((p) => !p)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}
+                  >
+                    <View
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: 4,
+                        borderWidth: 1.5,
+                        borderColor: '#ec4899',
+                        backgroundColor: saveToProfile ? '#ec4899' : '#fff',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {saveToProfile && <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>✓</Text>}
+                    </View>
+                    <Text style={{ fontSize: 11.5, color: '#374151', fontWeight: '600' }}>
+                      Save details to my profile (syncs Web &amp; App)
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
                 <View style={styles.formCard}>
@@ -261,10 +356,16 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
             {mode === 'cart' ? (
               <TouchableOpacity
                 style={styles.primaryBtn}
-                onPress={() => setModalScreen('checkout')}
+                onPress={() => {
+                  if (!currentUser) {
+                    setAuthModalOpen(true);
+                    return;
+                  }
+                  setModalScreen('checkout');
+                }}
               >
                 <Text style={styles.primaryBtnText}>
-                  Proceed to Checkout • ₹{total.toLocaleString('en-IN')}
+                  {currentUser ? `Proceed to Checkout • ₹${total.toLocaleString('en-IN')}` : `Login to Checkout • ₹${total.toLocaleString('en-IN')}`}
                 </Text>
               </TouchableOpacity>
             ) : (

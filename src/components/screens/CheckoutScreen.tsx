@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   MapPin,
@@ -10,7 +10,9 @@ import {
   Phone,
   ShieldCheck,
   Check,
-  ChevronRight
+  ChevronRight,
+  UserCheck,
+  Lock
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { getProductSpecEntries } from '@/lib/productSpecs';
@@ -26,16 +28,51 @@ export const CheckoutScreen: React.FC = () => {
     setSelectedAddress,
     addOrder,
     navigateTo,
+    isLoggedIn,
+    setIsAuthModalOpen,
     userName,
-    userPhone
+    userPhone,
+    userEmail,
+    userAddress,
+    refreshCheckoutProfile,
+    updateUserProfile
   } = useApp();
 
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'Credit/Debit Card' | 'Net Banking' | 'Cash on Delivery'>('UPI');
   const [upiOption, setUpiOption] = useState<'GPay' | 'PhonePe' | 'Paytm'>('GPay');
-  const [contactName, setContactName] = useState(userName || 'Muzammil Shaik');
-  const [contactPhone, setContactPhone] = useState(userPhone || '+91 99887 76655');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [isEditingManual, setIsEditingManual] = useState(false);
+  const [saveToProfile, setSaveToProfile] = useState(true);
   const [siteNote, setSiteNote] = useState('');
+  const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    refreshCheckoutProfile();
+  }, [isLoggedIn, refreshCheckoutProfile, setIsAuthModalOpen]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const resolvedName = userName && userName !== 'User' ? userName : '';
+    const resolvedPhone = userPhone || '';
+    const resolvedAddress =
+      userAddress ||
+      (selectedAddress?.fullAddress
+        ? `${selectedAddress.fullAddress}${selectedAddress.city ? `, ${selectedAddress.city}` : ''}${selectedAddress.pincode ? ` - ${selectedAddress.pincode}` : ''}`
+        : '');
+    setContactName((prev) => prev || resolvedName);
+    setContactPhone((prev) => prev || resolvedPhone);
+    setDeliveryAddress((prev) => prev || resolvedAddress);
+    if (!resolvedName || !resolvedPhone || !resolvedAddress) {
+      setIsEditingManual(true);
+    }
+  }, [isLoggedIn, userName, userPhone, userAddress, selectedAddress]);
 
   const gst = Math.round(cartTotalAmount * 0.18);
   const delivery = cartTotalAmount > 25000 || cartTotalAmount === 0 ? 0 : 500;
@@ -55,13 +92,25 @@ export const CheckoutScreen: React.FC = () => {
       subtotal: item.areaSqFt * item.product.pricePerSqFt
     }));
 
+    const finalAddress =
+      deliveryAddress.trim() ||
+      `${selectedAddress.fullAddress}, ${selectedAddress.city} - ${selectedAddress.pincode}`;
+
+    if (saveToProfile) {
+      updateUserProfile({
+        name: contactName.trim(),
+        phone: contactPhone.trim(),
+        address: finalAddress,
+      });
+    }
+
     addOrder({
       items: orderItems,
-      siteAddress: `${selectedAddress.fullAddress}, ${selectedAddress.city} - ${selectedAddress.pincode}`,
-      contactName,
-      contactPhone,
-      customerName: contactName,
-      customerPhone: contactPhone,
+      siteAddress: finalAddress,
+      contactName: contactName.trim(),
+      contactPhone: contactPhone.trim(),
+      customerName: contactName.trim(),
+      customerPhone: contactPhone.trim(),
       paymentMethod: method as any,
       paymentStatus: method === 'Cash on Delivery' ? 'Pending' : 'Paid',
       paymentId: paymentRef,
@@ -78,6 +127,16 @@ export const CheckoutScreen: React.FC = () => {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+    if (!isLoggedIn) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    if (!contactName.trim() || !contactPhone.trim() || !deliveryAddress.trim()) {
+      setFormError('Please enter your Name, Phone Number, and Delivery Address.');
+      setIsEditingManual(true);
+      return;
+    }
     if (cart.length === 0) return;
 
     setIsSubmitting(true);
@@ -182,11 +241,64 @@ export const CheckoutScreen: React.FC = () => {
     }
   };
 
+  if (!isLoggedIn) {
+    return (
+      <div className="pb-24 bg-slate-50 min-h-screen">
+        <Header title="Checkout" showBack={true} showCart={false} />
+        <div className="p-6 max-w-md mx-auto mt-10 bg-white rounded-2xl border border-gray-200 shadow-xs text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-full bg-pink-50 flex items-center justify-center text-brand-500">
+            <Lock className="w-7 h-7" />
+          </div>
+          <h2 className="text-base font-black text-gray-900">Sign In Required to Checkout</h2>
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Your cart ({cart.length} {cart.length === 1 ? 'item' : 'items'}) is saved. Sign in to auto-fill your saved profile, phone number, and delivery location.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className="w-full py-3 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-black transition cursor-pointer"
+          >
+            Login / Create Account to Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pb-32 bg-slate-50 min-h-screen">
       <Header title="Checkout" showBack={true} showCart={false} />
 
       <form onSubmit={handlePlaceOrder} className="p-4 space-y-4">
+        {/* Logged-in Profile Summary Card */}
+        <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-emerald-700">
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Logged-In Profile</span>
+            </div>
+            <p className="text-xs font-bold text-gray-900 truncate">{contactName || userName || 'Name not set'}</p>
+            <p className="text-[11px] text-gray-700">Phone: {contactPhone || userPhone || 'Not provided'}</p>
+            {userEmail && <p className="text-[11px] text-gray-600 truncate">{userEmail}</p>}
+            <p className="text-[11px] text-gray-700 line-clamp-2">
+              Location: {deliveryAddress || 'Address required'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsEditingManual((prev) => !prev)}
+            className="text-[11px] font-bold text-emerald-700 underline shrink-0 cursor-pointer"
+          >
+            {isEditingManual ? 'Use Saved' : 'Edit Manually'}
+          </button>
+        </div>
+
+        {formError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
+            {formError}
+          </div>
+        )}
+
         {/* Delivery / Site Address Selection */}
         <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
@@ -196,24 +308,24 @@ export const CheckoutScreen: React.FC = () => {
             </h3>
             <button
               type="button"
-              onClick={() => navigateTo('addresses')}
-              className="text-[11px] font-bold text-brand-500 hover:underline"
+              onClick={() => setIsEditingManual(true)}
+              className="text-[11px] font-bold text-brand-500 hover:underline cursor-pointer"
             >
               Change
             </button>
           </div>
 
-          <div className="p-3 bg-pink-50/40 border border-brand-100 rounded-xl">
-            <div className="flex items-center gap-2">
-              <span className="bg-brand-500 text-white text-[9.5px] font-black px-2 py-0.5 rounded-sm uppercase">
-                {selectedAddress.label}
-              </span>
-              <span className="font-bold text-xs text-gray-900">{selectedAddress.name}</span>
-            </div>
-            <p className="text-xs text-gray-600 mt-1 leading-relaxed">
-              {selectedAddress.fullAddress}, {selectedAddress.city}, {selectedAddress.state} - {selectedAddress.pincode}
-            </p>
-          </div>
+          <textarea
+            rows={2}
+            required
+            readOnly={!isEditingManual && Boolean(deliveryAddress)}
+            placeholder="Enter complete delivery / construction site address"
+            value={deliveryAddress}
+            onChange={(e) => setDeliveryAddress(e.target.value)}
+            className={`w-full p-2.5 border border-gray-200 rounded-xl text-xs font-medium focus:outline-hidden focus:border-brand-500 ${
+              !isEditingManual && deliveryAddress ? 'bg-gray-50 text-gray-700' : 'bg-white text-gray-900'
+            }`}
+          />
         </div>
 
         {/* Customer Contact Information */}
@@ -224,26 +336,46 @@ export const CheckoutScreen: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div>
-              <label className="text-[10.5px] font-semibold text-gray-600 block mb-1">Receiver Name</label>
+              <label className="text-[10.5px] font-semibold text-gray-600 block mb-1">Receiver Name *</label>
               <input
                 type="text"
                 required
+                readOnly={!isEditingManual && Boolean(contactName)}
+                placeholder="Full Name"
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
-                className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:bg-white focus:border-brand-500 focus:outline-hidden"
+                className={`w-full p-2 border border-gray-200 rounded-xl font-medium focus:outline-hidden focus:border-brand-500 ${
+                  !isEditingManual && contactName ? 'bg-gray-50 text-gray-700' : 'bg-white text-gray-900'
+                }`}
               />
             </div>
             <div>
-              <label className="text-[10.5px] font-semibold text-gray-600 block mb-1">Site Phone</label>
+              <label className="text-[10.5px] font-semibold text-gray-600 block mb-1">Site Phone *</label>
               <input
                 type="tel"
                 required
+                readOnly={!isEditingManual && Boolean(contactPhone)}
+                placeholder="10-digit mobile"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:bg-white focus:border-brand-500 focus:outline-hidden"
+                className={`w-full p-2 border border-gray-200 rounded-xl font-medium focus:outline-hidden focus:border-brand-500 ${
+                  !isEditingManual && contactPhone ? 'bg-gray-50 text-gray-700' : 'bg-white text-gray-900'
+                }`}
               />
             </div>
           </div>
+
+          {(isEditingManual || !userAddress || !userPhone) && (
+            <label className="flex items-center gap-2 text-[11px] text-gray-700 font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={saveToProfile}
+                onChange={(e) => setSaveToProfile(e.target.checked)}
+                className="accent-brand-500"
+              />
+              <span>Save this address &amp; number to my profile (syncs across Web &amp; App)</span>
+            </label>
+          )}
 
           <div>
             <label className="text-[10.5px] font-semibold text-gray-600 block mb-1">Site Delivery Instructions (Optional)</label>

@@ -92,7 +92,7 @@ interface AppContextType {
   unreadNotifCount: number;
   markNotifAsRead: (id: string) => void;
   
-  // Auth
+  // Auth & Profile
   isLoggedIn: boolean;
   loginUser: (phone: string, name?: string) => void;
   logoutUser: () => void;
@@ -102,6 +102,18 @@ interface AppContextType {
   setIsDrawerOpen: (open: boolean) => void;
   userName: string;
   userPhone: string;
+  userEmail: string;
+  userAddress: string;
+  userCity: string;
+  userPincode: string;
+  refreshCheckoutProfile: () => Promise<void>;
+  updateUserProfile: (payload: {
+    name?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+    pincode?: string;
+  }) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -150,10 +162,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [refreshProducts]);
 
-  // Auth (never auto-login; verified via /api/auth/session)
+  // Auth (never auto-login; verified via /api/auth/me)
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userName, setUserName] = useState('');
   const [userPhone, setUserPhone] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [userAddress, setUserAddress] = useState('');
+  const [userCity, setUserCity] = useState('');
+  const [userPincode, setUserPincode] = useState('');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
@@ -188,23 +204,90 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  const applyHydratedProfile = useCallback((u: any) => {
+    if (!u) return;
+    const name = u.name || 'User';
+    const phone = u.phone || u.mobile || '';
+    const email = u.email || '';
+    const address = u.address || u.location || '';
+    const city = u.city || '';
+    const pincode = u.pincode || '';
+    setUserName(name);
+    setUserPhone(phone || email);
+    setUserEmail(email);
+    setUserAddress(address);
+    setUserCity(city);
+    setUserPincode(pincode);
+    if (address) {
+      setSelectedAddress((prev) => ({
+        ...prev,
+        id: prev?.id || 'addr-profile',
+        label: prev?.label || 'Saved',
+        name,
+        phone: phone || prev?.phone || '',
+        fullAddress: address,
+        city: city || prev?.city || 'Hyderabad',
+        state: prev?.state || 'Telangana',
+        pincode: pincode || prev?.pincode || '',
+      }));
+    }
+  }, []);
+
+  const refreshCheckoutProfile = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          setIsLoggedIn(true);
+          applyHydratedProfile(data.user);
+        }
+      }
+    } catch {}
+  }, [applyHydratedProfile]);
+
+  const updateUserProfile = useCallback(
+    async (payload: {
+      name?: string;
+      phone?: string;
+      address?: string;
+      city?: string;
+      pincode?: string;
+    }): Promise<boolean> => {
+      try {
+        const res = await fetch('/api/user/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data.success && data.profile) {
+          applyHydratedProfile(data.profile);
+          return true;
+        }
+      } catch {}
+      return false;
+    },
+    [applyHydratedProfile]
+  );
+
   // Verify server session on mount
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (data.authenticated && data.user) {
             setIsLoggedIn(true);
-            setUserName(data.user.name || 'User');
-            setUserPhone(data.user.phone || data.user.email || '');
+            applyHydratedProfile(data.user);
             await fetchScopedUserData();
           }
         }
       } catch {}
     })();
-  }, [fetchScopedUserData]);
+  }, [fetchScopedUserData, applyHydratedProfile]);
 
   // Poll scoped orders & notifications ONLY when logged in
   const refreshOrders = useCallback(async () => {
@@ -411,6 +494,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUserPhone(phone);
     setUserName(name);
     setIsAuthModalOpen(false);
+    refreshCheckoutProfile();
     fetchScopedUserData();
   };
 
@@ -419,6 +503,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsLoggedIn(false);
     setUserName('');
     setUserPhone('');
+    setUserEmail('');
+    setUserAddress('');
+    setUserCity('');
+    setUserPincode('');
+    setSelectedAddress(SAVED_ADDRESSES[0]);
     setOrders([]);
     setBookings([]);
     setNotifications([]);
@@ -487,7 +576,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isDrawerOpen,
         setIsDrawerOpen,
         userName,
-        userPhone
+        userPhone,
+        userEmail,
+        userAddress,
+        userCity,
+        userPincode,
+        refreshCheckoutProfile,
+        updateUserProfile
       }}
     >
       {children}

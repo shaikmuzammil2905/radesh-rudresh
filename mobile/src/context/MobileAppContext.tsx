@@ -115,6 +115,7 @@ interface MobileAppContextType {
     contactName: string;
     contactPhone: string;
     paymentMethod: string;
+    saveToProfile?: boolean;
   }) => Promise<ProductOrder | null>;
   bookWorker: (params: {
     worker: Worker;
@@ -123,7 +124,14 @@ interface MobileAppContextType {
     date: string;
     timeSlot: string;
     siteAddress: string;
+    saveToProfile?: boolean;
   }) => Promise<WorkerBooking | null>;
+  refreshCheckoutProfile: () => Promise<AppUser | null>;
+  updateUserProfile: (payload: {
+    name?: string;
+    phone?: string;
+    address?: string;
+  }) => Promise<boolean>;
   notifications: AppNotification[];
   unreadCount: number;
   markNotificationRead: (id: string) => void;
@@ -164,6 +172,15 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [inAppBanner, setInAppBanner] = useState<InAppBanner | null>(null);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem('rr_mobile_auth_token')
+      .then((t) => {
+        if (t) setAuthToken(t);
+      })
+      .catch(() => {});
+  }, []);
 
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -199,14 +216,16 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const refreshAll = useCallback(async () => {
     setLoading(true);
     const base = apiBaseUrl.replace(/\/+$/, '');
+    const token = authToken || (await AsyncStorage.getItem('rr_mobile_auth_token').catch(() => null));
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
     try {
       const [prodRes, workRes, ordRes, notifRes, vendRes, partRes] = await Promise.all([
         fetch(`${base}/api/cms/products?storefront=true`, { cache: 'no-store' }).catch(() => null),
         fetch(`${base}/api/cms/workers`, { cache: 'no-store' }).catch(() => null),
-        currentUser ? fetch(`${base}/api/cms/orders`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
-        currentUser ? fetch(`${base}/api/notifications/push`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
-        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/vendors`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
-        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/partners`, { cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser ? fetch(`${base}/api/cms/orders`, { headers: authHeaders, cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser ? fetch(`${base}/api/notifications/push`, { headers: authHeaders, cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/vendors`, { headers: authHeaders, cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
+        currentUser?.role === 'admin' ? fetch(`${base}/api/cms/partners`, { headers: authHeaders, cache: 'no-store' }).catch(() => null) : Promise.resolve(null),
       ]);
 
       if (vendRes && vendRes.ok && partRes && partRes.ok) {
@@ -483,11 +502,79 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
+  const refreshCheckoutProfile = useCallback(async (): Promise<AppUser | null> => {
+    const base = apiBaseUrl.replace(/\/+$/, '');
+    const token = authToken || (await AsyncStorage.getItem('rr_mobile_auth_token').catch(() => null));
+    if (!token) return currentUser;
+    try {
+      const res = await fetch(`${base}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) return currentUser;
+      const data = await res.json();
+      if (data?.authenticated && data?.user) {
+        const synced: AppUser = {
+          ...(currentUser || {
+            id: data.user.id,
+            role: data.user.role,
+            name: data.user.name,
+            emailOrPhone: data.user.phone || data.user.email || '',
+            password: '',
+            status: 'approved',
+            createdAt: new Date().toISOString(),
+          }),
+          name: data.user.name || currentUser?.name || 'User',
+          emailOrPhone: data.user.phone || data.user.email || currentUser?.emailOrPhone || '',
+          address: data.user.address || data.user.location || currentUser?.address || '',
+        };
+        setCurrentUser(synced);
+        AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(synced)).catch(() => {});
+        return synced;
+      }
+    } catch {}
+    return currentUser;
+  }, [apiBaseUrl, authToken, currentUser]);
+
+  const updateUserProfile = useCallback(
+    async (payload: { name?: string; phone?: string; address?: string }): Promise<boolean> => {
+      const base = apiBaseUrl.replace(/\/+$/, '');
+      const token = authToken || (await AsyncStorage.getItem('rr_mobile_auth_token').catch(() => null));
+      if (!token) return false;
+      try {
+        const res = await fetch(`${base}/api/user/profile`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data?.success && data?.profile && currentUser) {
+          const synced: AppUser = {
+            ...currentUser,
+            name: data.profile.name || currentUser.name,
+            emailOrPhone: data.profile.phone || currentUser.emailOrPhone,
+            address: data.profile.address || currentUser.address,
+          };
+          setCurrentUser(synced);
+          AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(synced)).catch(() => {});
+          return true;
+        }
+      } catch {}
+      return false;
+    },
+    [apiBaseUrl, authToken, currentUser]
+  );
+
   const placeOrder: MobileAppContextType['placeOrder'] = async ({
     siteAddress,
     contactName,
     contactPhone,
     paymentMethod,
+    saveToProfile = true,
   }) => {
     if (cart.length === 0) return null;
     const subtotal = cart.reduce((sum, i) => sum + i.areaSqFt * i.product.pricePerSqFt, 0);
@@ -515,11 +602,19 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     try {
+      const token = authToken || (await AsyncStorage.getItem('rr_mobile_auth_token').catch(() => null));
       const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/cms/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order: newOrder }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ order: newOrder, saveToProfile }),
       });
+      if (res.status === 401) {
+        setAuthModalOpen(true);
+        return null;
+      }
       const json = await res.json();
       const saved = json.order || newOrder;
       setOrders((prev) => [saved, ...prev]);
@@ -542,6 +637,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     date,
     timeSlot,
     siteAddress,
+    saveToProfile = true,
   }) => {
     const unitRate = requirementType === 'Per Hour' ? worker.ratePerHour : worker.ratePerDay;
     const totalAmount = unitRate * numberOfWorkers;
@@ -563,11 +659,19 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
 
     try {
+      const token = authToken || (await AsyncStorage.getItem('rr_mobile_auth_token').catch(() => null));
       const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/cms/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'booking', booking: newBooking }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ type: 'booking', booking: newBooking, saveToProfile }),
       });
+      if (res.status === 401) {
+        setAuthModalOpen(true);
+        return null;
+      }
       const json = await res.json();
       const saved = json.booking || newBooking;
       setBookings((prev) => [saved, ...prev]);
@@ -845,6 +949,10 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           address: data.user.address || localMatch?.address,
         };
 
+        if (data.token) {
+          setAuthToken(data.token);
+          AsyncStorage.setItem('rr_mobile_auth_token', data.token).catch(() => {});
+        }
         persistUsers([loggedUser, ...latestUsers.filter((u) => u.id !== loggedUser.id)]);
         setCurrentUser(loggedUser);
         AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
@@ -914,12 +1022,14 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const base = apiBaseUrl.replace(/\/+$/, '');
     fetch(`${base}/api/auth/logout`, { method: 'POST' }).catch(() => {});
     setCurrentUser(null);
+    setAuthToken(null);
     setActivePanel('storefront');
     setAccountMenuOpen(false);
     setOrders([]);
     setBookings([]);
     setNotifications([]);
     AsyncStorage.removeItem('rr_mobile_current_user').catch(() => {});
+    AsyncStorage.removeItem('rr_mobile_auth_token').catch(() => {});
     AsyncStorage.removeItem('rr_mobile_notifications').catch(() => {});
   };
 
@@ -1046,6 +1156,8 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         toggleWishlist,
         placeOrder,
         bookWorker,
+        refreshCheckoutProfile,
+        updateUserProfile,
         notifications,
         unreadCount,
         markNotificationRead,

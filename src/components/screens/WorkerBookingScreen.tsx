@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -15,7 +15,9 @@ import {
   ChevronRight,
   Phone,
   MessageCircle,
-  Users
+  Users,
+  UserCheck,
+  Lock
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { Header } from '../common/Header';
@@ -28,6 +30,13 @@ export const WorkerBookingScreen: React.FC = () => {
     addBooking,
     navigateTo,
     goBack,
+    isLoggedIn,
+    setIsAuthModalOpen,
+    userName,
+    userPhone,
+    userAddress,
+    refreshCheckoutProfile,
+    updateUserProfile,
   } = useApp();
 
   const [requirementType, setRequirementType] = useState<'Per Day' | 'Per Hour' | 'Project Based'>('Per Day');
@@ -35,7 +44,26 @@ export const WorkerBookingScreen: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState('Sat, 22 Nov 2026');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('9:00 AM – 6:00 PM');
   const [jobDescription, setJobDescription] = useState('Tile fitting for 2BHK, approx. 1000 sq.ft.');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [siteAddressInput, setSiteAddressInput] = useState('');
+  const [saveToProfile, setSaveToProfile] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      refreshCheckoutProfile();
+    }
+  }, [isLoggedIn, refreshCheckoutProfile]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    if (userName && userName !== 'User') setContactName((prev) => prev || userName);
+    if (userPhone) setContactPhone((prev) => prev || userPhone);
+    const resolvedAddr =
+      userAddress || (selectedAddress?.fullAddress ? `${selectedAddress.fullAddress}, ${selectedAddress.city}` : '');
+    if (resolvedAddr) setSiteAddressInput((prev) => prev || resolvedAddr);
+  }, [isLoggedIn, userName, userPhone, userAddress, selectedAddress]);
 
   if (!selectedWorker) {
     return (
@@ -53,7 +81,24 @@ export const WorkerBookingScreen: React.FC = () => {
 
   const handleBookNow = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isLoggedIn) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    const finalAddress =
+      siteAddressInput.trim() || `${selectedAddress.fullAddress}, ${selectedAddress.city}`;
+    if (!contactName.trim() || !contactPhone.trim() || !finalAddress) {
+      return;
+    }
     setIsSubmitting(true);
+
+    if (saveToProfile) {
+      updateUserProfile({
+        name: contactName.trim(),
+        phone: contactPhone.trim(),
+        address: finalAddress,
+      });
+    }
 
     setTimeout(() => {
       addBooking({
@@ -65,7 +110,9 @@ export const WorkerBookingScreen: React.FC = () => {
         numberOfWorkers,
         date: selectedDate,
         timeSlot: selectedTimeSlot,
-        siteAddress: `${selectedAddress.fullAddress}, ${selectedAddress.city}`,
+        siteAddress: finalAddress,
+        customerName: contactName.trim(),
+        customerPhone: contactPhone.trim(),
         jobDescription,
         ratePerUnit: 0,
         totalAmount: 0,
@@ -242,24 +289,70 @@ export const WorkerBookingScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Site Address Card */}
-        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-2xs space-y-2">
+        {/* Site Address & Logged-in Profile Card */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-2xs space-y-2.5">
+          {!isLoggedIn ? (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-amber-900 font-semibold">
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>Sign in required to confirm artisan booking.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-brand-500 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+              >
+                Login
+              </button>
+            </div>
+          ) : (
+            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-[11px] text-emerald-800 font-semibold">
+              <UserCheck className="w-4 h-4 shrink-0" />
+              <span>Logged in as {contactName || userName} ({contactPhone || userPhone || 'No phone'})</span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-xs text-gray-900 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-brand-500" />
-              <span>Construction Site Address</span>
+              <span>Construction Site Address &amp; Contact</span>
             </h3>
-            <button
-              type="button"
-              onClick={() => navigateTo('addresses')}
-              className="text-[11px] font-bold text-brand-500 hover:underline"
-            >
-              Change
-            </button>
           </div>
-          <p className="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
-            {selectedAddress.fullAddress}, {selectedAddress.city} - {selectedAddress.pincode}
-          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              placeholder="Your Name *"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:bg-white focus:border-brand-500 focus:outline-hidden"
+            />
+            <input
+              type="tel"
+              required
+              placeholder="Mobile Number *"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:bg-white focus:border-brand-500 focus:outline-hidden"
+            />
+          </div>
+          <textarea
+            rows={2}
+            required
+            placeholder="Enter construction site address *"
+            value={siteAddressInput}
+            onChange={(e) => setSiteAddressInput(e.target.value)}
+            className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium focus:bg-white focus:border-brand-500 focus:outline-hidden"
+          />
+          <label className="flex items-center gap-2 text-[11px] text-gray-600 font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={saveToProfile}
+              onChange={(e) => setSaveToProfile(e.target.checked)}
+              className="accent-brand-500"
+            />
+            <span>Save to my profile (syncs across Web &amp; Mobile App)</span>
+          </label>
         </div>
 
         {/* Job Description (Optional) */}

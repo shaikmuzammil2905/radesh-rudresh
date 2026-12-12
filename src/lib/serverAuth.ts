@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 export type ServerUserRole = 'admin' | 'vendor' | 'worker' | 'customer';
@@ -67,11 +67,15 @@ export function verifyToken(token: string | undefined | null): SessionPayload | 
   }
 }
 
-export function attachSessionCookie(res: NextResponse, payload: Omit<SessionPayload, 'exp'>): void {
-  const token = signToken({
+export function createAuthToken(payload: Omit<SessionPayload, 'exp'>): string {
+  return signToken({
     ...payload,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
   });
+}
+
+export function attachSessionCookie(res: NextResponse, payload: Omit<SessionPayload, 'exp'>): string {
+  const token = createAuthToken(payload);
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -79,6 +83,7 @@ export function attachSessionCookie(res: NextResponse, payload: Omit<SessionPayl
     maxAge: 7 * 24 * 60 * 60,
     path: '/',
   });
+  return token;
 }
 
 export function clearSessionCookie(res: NextResponse): void {
@@ -91,8 +96,17 @@ export function clearSessionCookie(res: NextResponse): void {
   });
 }
 
-export function getServerSession(): SessionPayload | null {
+export function getServerSession(req?: Request): SessionPayload | null {
   try {
+    // 1. Check Authorization: Bearer <token> (for Mobile App & API clients)
+    const authHeader = req?.headers?.get('authorization') || headers().get('authorization');
+    if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
+      const bearerToken = authHeader.slice(7).trim();
+      const verifiedBearer = verifyToken(bearerToken);
+      if (verifiedBearer) return verifiedBearer;
+    }
+
+    // 2. Check HttpOnly rr_session cookie (for Web browser)
     const cookieStore = cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (token) {

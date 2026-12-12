@@ -23,7 +23,9 @@ export const CartScreen: React.FC = () => {
     clearCart,
     cartTotalAmount,
     navigateTo,
-    setSelectedProduct
+    setSelectedProduct,
+    isLoggedIn,
+    setIsAuthModalOpen
   } = useApp();
 
   const gst = Math.round(cartTotalAmount * 0.18);
@@ -228,10 +230,16 @@ export const CartScreen: React.FC = () => {
             <div className="text-base font-black text-brand-500 leading-tight">₹{grandTotal.toLocaleString()}</div>
           </div>
           <button
-            onClick={() => navigateTo('checkout')}
+            onClick={() => {
+              if (!isLoggedIn) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              navigateTo('checkout');
+            }}
             className="flex-1 py-3.5 px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-black text-xs transition-all active:scale-95 shadow-md flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Proceed to Checkout</span>
+            <span>{isLoggedIn ? 'Proceed to Checkout' : 'Login to Checkout'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

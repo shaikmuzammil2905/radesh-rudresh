@@ -8,6 +8,7 @@ import { findUserAccountByIdentifier } from '@/lib/db';
 import {
   verifyPassword,
   attachSessionCookie,
+  createAuthToken,
   checkRateLimit,
   ServerUserRole,
 } from '@/lib/serverAuth';
@@ -81,16 +82,17 @@ export async function POST(req: Request) {
         name: dbAccount.fullName,
         email: dbAccount.email,
         mobile: dbAccount.phone,
+        phone: dbAccount.phone,
+        address: dbAccount.address || '',
+        city: dbAccount.city || '',
+        pincode: dbAccount.pincode || '',
+        location: dbAccount.location || dbAccount.address || '',
         status: dbAccount.status,
         isApproved: dbAccount.isApproved,
         applicationId: dbAccount.applicationId,
       };
 
-      const response = NextResponse.json(
-        { ok: true, success: true, user: safeUser },
-        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
-      );
-      attachSessionCookie(response, {
+      const sessionPayload = {
         userId: dbAccount.id,
         role: dbAccount.role,
         name: dbAccount.fullName,
@@ -98,7 +100,14 @@ export async function POST(req: Request) {
         phone: dbAccount.phone,
         status: dbAccount.status,
         isApproved: dbAccount.isApproved,
-      });
+      };
+      const token = createAuthToken(sessionPayload);
+
+      const response = NextResponse.json(
+        { ok: true, success: true, token, user: safeUser },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+      );
+      attachSessionCookie(response, sessionPayload);
       if (dbAccount.role === 'vendor') {
         response.cookies.set('rr_vendor_token', dbAccount.applicationId || dbAccount.id, {
           httpOnly: true,
@@ -142,16 +151,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const response = NextResponse.json(
-      {
-        ok: true,
-        success: true,
-        user: result.user,
-      },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
-    );
-
-    attachSessionCookie(response, {
+    const fallbackPayload = {
       userId: result.user.id,
       role: result.user.role as ServerUserRole,
       name: result.user.name || 'User',
@@ -159,7 +159,27 @@ export async function POST(req: Request) {
       phone: result.user.mobile,
       status: result.user.status || 'approved',
       isApproved: true,
-    });
+    };
+    const token = createAuthToken(fallbackPayload);
+
+    const response = NextResponse.json(
+      {
+        ok: true,
+        success: true,
+        token,
+        user: {
+          ...result.user,
+          phone: result.user.mobile,
+          address: (result.user as any).address || '',
+          city: (result.user as any).city || '',
+          pincode: (result.user as any).pincode || '',
+          location: (result.user as any).location || (result.user as any).address || '',
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
+
+    attachSessionCookie(response, fallbackPayload);
 
     if (result.user.role === 'admin') {
       response.cookies.set('rr_admin_token', 'radhesh-rudresh-authenticated-admin', {

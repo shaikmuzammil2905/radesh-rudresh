@@ -9,6 +9,8 @@ import {
   updateOrderStatusAndSchedule,
   updateOrderLiveLocation,
   addNotification,
+  getUserAccounts,
+  upsertUserAccount,
 } from '@/lib/db';
 import { OrderStatus } from '@/types';
 import { sendExpoPushNotification } from '@/lib/expoPush';
@@ -64,7 +66,7 @@ function phoneMatches(a?: string | null, b?: string | null): boolean {
 
 export async function GET(req: Request) {
   try {
-    const session = getServerSession();
+    const session = getServerSession(req);
     if (!session) {
       return NextResponse.json(
         { success: false, message: 'Authentication required to view orders.', orders: [], bookings: [] },
@@ -133,15 +135,58 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = getServerSession();
+    const session = getServerSession(req);
     if (!session) {
       return NextResponse.json(
-        { success: false, message: 'Please sign in before placing an order or booking.' },
+        { success: false, error: 'Authentication required to place an order', message: 'Please sign in before placing an order or booking.' },
         { status: 401 }
       );
     }
 
     const body = await req.json();
+
+    // Sync customer name/phone/address to userAccounts when requested
+    const shouldSaveToProfile = Boolean(
+      body.saveToProfile || body.order?.saveToProfile || body.booking?.saveToProfile
+    );
+    if (shouldSaveToProfile) {
+      try {
+        const accounts = await getUserAccounts();
+        const existing = accounts.find(
+          (a) =>
+            a.id === session.userId ||
+            (session.email && a.email?.toLowerCase() === session.email.toLowerCase()) ||
+            (session.phone && a.phone === session.phone)
+        );
+        const src = body.booking || body.order || body;
+        const nextName = String(src?.customerName || existing?.fullName || session.name || '').trim();
+        const nextPhone = String(src?.customerPhone || existing?.phone || session.phone || '').trim();
+        const nextAddress = String(src?.siteAddress || src?.deliveryAddress || src?.address || existing?.address || '').trim();
+        const now = new Date().toISOString();
+        await upsertUserAccount({
+          id: existing?.id || session.userId,
+          role: existing?.role || session.role,
+          fullName: nextName || existing?.fullName || session.name,
+          email: existing?.email || session.email,
+          phone: nextPhone || existing?.phone || session.phone,
+          address: nextAddress || existing?.address,
+          city: existing?.city,
+          pincode: existing?.pincode,
+          location: nextAddress || existing?.location,
+          passwordHash: existing?.passwordHash || '',
+          status: existing?.status || (session.status as any) || 'approved',
+          isApproved: existing?.isApproved ?? session.isApproved,
+          approvedBy: existing?.approvedBy,
+          approvedAt: existing?.approvedAt,
+          rejectionReason: existing?.rejectionReason,
+          applicationId: existing?.applicationId,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+        });
+      } catch {
+        // Do not block order placement if optional profile sync fails
+      }
+    }
     if (body.type === 'booking') {
       const bookingPayload = {
         ...body.booking,

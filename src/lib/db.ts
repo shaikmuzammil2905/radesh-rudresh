@@ -85,6 +85,10 @@ export interface UserAccountRecord {
   fullName: string;
   email?: string;
   phone?: string;
+  address?: string;
+  city?: string;
+  pincode?: string;
+  location?: string;
   passwordHash: string;
   status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'changes_requested';
   isApproved: boolean;
