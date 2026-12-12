@@ -76,25 +76,57 @@ export const WorkersScreen: React.FC = () => {
 };
 
 export const BookWorkerModal: React.FC = () => {
-  const { selectedWorker, setModalScreen, setActiveTab, bookWorker, currentUser } = useMobileApp();
+  const {
+    selectedWorker,
+    setModalScreen,
+    setActiveTab,
+    bookWorker,
+    currentUser,
+    setAuthModalOpen,
+    detectedAddress,
+    refreshCheckoutProfile,
+    updateUserProfile,
+  } = useMobileApp();
   const [reqType, setReqType] = useState<'Per Day' | 'Per Hour'>('Per Day');
   const [numWorkers, setNumWorkers] = useState('1');
   const [date, setDate] = useState('Tomorrow');
   const [timeSlot, setTimeSlot] = useState('09:00 AM');
-  const [siteAddress, setSiteAddress] = useState(currentUser?.address || '');
+  const [siteAddress, setSiteAddress] = useState(currentUser?.address || detectedAddress || '');
   const [submitting, setSubmitting] = useState(false);
+
+  React.useEffect(() => {
+    if (currentUser) {
+      refreshCheckoutProfile();
+    }
+  }, [currentUser?.id, refreshCheckoutProfile]);
+
+  React.useEffect(() => {
+    const resolved = currentUser?.address || detectedAddress || '';
+    if (resolved) setSiteAddress((prev) => prev || resolved);
+  }, [currentUser, detectedAddress]);
 
   if (!selectedWorker) return null;
 
   const handleConfirm = async () => {
+    if (!currentUser) {
+      Alert.alert('Login Required', 'Please sign in before booking an artisan.');
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!siteAddress.trim()) {
+      Alert.alert('Site Address Required', 'Please enter your construction site address.');
+      return;
+    }
     setSubmitting(true);
+    updateUserProfile({ address: siteAddress.trim() });
     const saved = await bookWorker({
       worker: selectedWorker,
       requirementType: reqType,
       numberOfWorkers: Math.max(1, parseInt(numWorkers, 10) || 1),
       date,
       timeSlot,
-      siteAddress,
+      siteAddress: siteAddress.trim(),
+      saveToProfile: true,
     });
     setSubmitting(false);
     if (saved) {
@@ -117,6 +149,27 @@ export const BookWorkerModal: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+        {!currentUser ? (
+          <View style={[styles.formCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1 }]}>
+            <Text style={{ fontSize: 13, fontWeight: '900', color: '#92400E' }}>Sign In Required to Book</Text>
+            <Text style={{ fontSize: 11.5, color: '#78350F', marginTop: 2 }}>
+              Sign in to auto-fill your profile &amp; construction site address.
+            </Text>
+            <TouchableOpacity
+              style={[styles.confirmBtn, { marginTop: 8, paddingVertical: 10 }]}
+              onPress={() => setAuthModalOpen(true)}
+            >
+              <Text style={styles.confirmBtnText}>Login / Sign Up to Continue</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={[styles.formCard, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '900', color: '#047857' }}>LOGGED-IN PROFILE</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#111827' }}>{currentUser.name}</Text>
+            <Text style={{ fontSize: 11.5, color: '#374151' }}>{currentUser.emailOrPhone}</Text>
+          </View>
+        )}
+
         <View style={styles.formCard}>
           <Text style={styles.label}>Booking Type</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
