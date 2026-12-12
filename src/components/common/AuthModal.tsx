@@ -11,11 +11,21 @@ import {
   AlertCircle,
   Loader2,
   KeyRound,
+  MapPin,
+  RefreshCw,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
 export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, setIsAuthModalOpen, loginUser } = useApp();
+  const {
+    isAuthModalOpen,
+    setIsAuthModalOpen,
+    loginUser,
+    detectedAddress,
+    detectingLocation,
+    detectCurrentLocation,
+    updateDetectedAddress,
+  } = useApp();
 
   const [tab, setTab] = useState<'login' | 'signup' | 'forgot'>('login');
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
@@ -50,12 +60,16 @@ export const AuthModal: React.FC = () => {
           identifier: email.trim(),
           password,
           role: 'customer',
+          fallbackAddress: detectedAddress,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.user) {
         setError(data.error || data.message || 'Invalid email or password.');
         return;
+      }
+      if (data.user.address || detectedAddress) {
+        updateDetectedAddress(data.user.address || detectedAddress);
       }
       loginUser(data.user.mobile || data.user.email || email.trim(), data.user.name || 'Customer');
     } catch {
@@ -115,12 +129,17 @@ export const AuthModal: React.FC = () => {
           role: 'customer',
           name: name.trim(),
           password: password.trim(),
+          address: detectedAddress,
+          fallbackAddress: detectedAddress,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.user) {
         setError(data.message || 'Invalid OTP.');
         return;
+      }
+      if (data.user.address || detectedAddress) {
+        updateDetectedAddress(data.user.address || detectedAddress);
       }
       loginUser(data.user.mobile || data.user.email || email.trim(), data.user.name || 'Customer');
     } catch {
@@ -468,6 +487,36 @@ export const AuthModal: React.FC = () => {
                 )}
               </form>
             )}
+
+            {/* Automatic Detected Location Bar at bottom of Login & Sign Up */}
+            <div className="pt-3 border-t border-gray-100 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  <span>Automatic Detected Address</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={detectCurrentLocation}
+                  className="text-[10.5px] font-bold text-brand-500 flex items-center gap-1 hover:underline cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${detectingLocation ? 'animate-spin' : ''}`} />
+                  <span>{detectingLocation ? 'Detecting...' : 'Refresh GPS'}</span>
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={detectedAddress}
+                onChange={(e) => updateDetectedAddress(e.target.value)}
+                placeholder="Detecting your current location automatically..."
+                className="w-full p-2 text-[11px] bg-emerald-50/70 border border-emerald-200 rounded-xl text-gray-800 focus:outline-hidden focus:border-emerald-500"
+              />
+              <p className="text-[10px] text-gray-500">
+                {tab === 'signup'
+                  ? 'This address will be saved to your profile and auto-filled at Checkout.'
+                  : 'Used to auto-sync your delivery address for Cart & Checkout.'}
+              </p>
+            </div>
           </div>
         )}
       </div>

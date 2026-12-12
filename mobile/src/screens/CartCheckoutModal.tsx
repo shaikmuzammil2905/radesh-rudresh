@@ -27,6 +27,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
     setAuthModalOpen,
     refreshCheckoutProfile,
     updateUserProfile,
+    detectedAddress,
   } = useMobileApp();
 
   const userPhone =
@@ -34,7 +35,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
       ? currentUser.emailOrPhone
       : '';
 
-  const [siteAddress, setSiteAddress] = useState(currentUser?.address || '');
+  const [siteAddress, setSiteAddress] = useState(currentUser?.address || detectedAddress || '');
   const [contactName, setContactName] = useState(currentUser?.name || '');
   const [contactPhone, setContactPhone] = useState(userPhone);
   const [manualEdit, setManualEdit] = useState(false);
@@ -47,7 +48,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
   }, [mode, currentUser?.id, refreshCheckoutProfile]);
 
   useEffect(() => {
-    const nextAddr = currentUser?.address || '';
+    const nextAddr = currentUser?.address || detectedAddress || '';
     const nextName = currentUser?.name || '';
     const nextPhone =
       currentUser?.emailOrPhone && !currentUser.emailOrPhone.includes('@')
@@ -59,7 +60,7 @@ export const CartCheckoutModal: React.FC<{ mode: 'cart' | 'checkout' }> = ({ mod
     if (!nextAddr || !nextName || !nextPhone) {
       setManualEdit(true);
     }
-  }, [currentUser]);
+  }, [currentUser, detectedAddress]);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [placing, setPlacing] = useState(false);
 

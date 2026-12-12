@@ -34,6 +34,8 @@ export const CheckoutScreen: React.FC = () => {
     userPhone,
     userEmail,
     userAddress,
+    detectedAddress,
+    updateDetectedAddress,
     refreshCheckoutProfile,
     updateUserProfile
   } = useApp();
@@ -63,6 +65,7 @@ export const CheckoutScreen: React.FC = () => {
     const resolvedPhone = userPhone || '';
     const resolvedAddress =
       userAddress ||
+      detectedAddress ||
       (selectedAddress?.fullAddress
         ? `${selectedAddress.fullAddress}${selectedAddress.city ? `, ${selectedAddress.city}` : ''}${selectedAddress.pincode ? ` - ${selectedAddress.pincode}` : ''}`
         : '');
@@ -72,7 +75,7 @@ export const CheckoutScreen: React.FC = () => {
     if (!resolvedName || !resolvedPhone || !resolvedAddress) {
       setIsEditingManual(true);
     }
-  }, [isLoggedIn, userName, userPhone, userAddress, selectedAddress]);
+  }, [isLoggedIn, userName, userPhone, userAddress, detectedAddress, selectedAddress]);
 
   const gst = Math.round(cartTotalAmount * 0.18);
   const delivery = cartTotalAmount > 25000 || cartTotalAmount === 0 ? 0 : 500;
@@ -96,6 +99,7 @@ export const CheckoutScreen: React.FC = () => {
       deliveryAddress.trim() ||
       `${selectedAddress.fullAddress}, ${selectedAddress.city} - ${selectedAddress.pincode}`;
 
+    updateDetectedAddress(finalAddress);
     if (saveToProfile) {
       updateUserProfile({
         name: contactName.trim(),

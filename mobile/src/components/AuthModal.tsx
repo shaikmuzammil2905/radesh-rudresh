@@ -24,7 +24,17 @@ const WORKER_SPECIALTIES = [
 ];
 
 export const AuthModal: React.FC = () => {
-  const { authModalOpen, setAuthModalOpen, loginUser, registerUser, apiBaseUrl } = useMobileApp();
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    loginUser,
+    registerUser,
+    apiBaseUrl,
+    detectedAddress,
+    detectingLocation,
+    detectCurrentLocation,
+    updateDetectedAddress,
+  } = useMobileApp();
   const insets = useSafeAreaInsets();
   const topPad =
     Platform.OS === 'android'
@@ -43,7 +53,7 @@ export const AuthModal: React.FC = () => {
 
   // Registration fields
   const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(detectedAddress || '');
   const [shopName, setShopName] = useState('');
   const [gstNumber, setGstNumber] = useState('');
   const [specialty, setSpecialty] = useState(WORKER_SPECIALTIES[0]);
@@ -581,6 +591,51 @@ export const AuthModal: React.FC = () => {
                           : `Submit ${role.charAt(0).toUpperCase() + role.slice(1)} Registration`}
                       </Text>
                     </TouchableOpacity>
+
+                    {/* Automatic Detected Location Bar at bottom of Login & Sign Up */}
+                    <View
+                      style={{
+                        marginTop: 12,
+                        paddingTop: 12,
+                        borderTopWidth: 1,
+                        borderTopColor: '#E2E8F0',
+                        gap: 6,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>
+                          📍 AUTOMATIC DETECTED ADDRESS
+                        </Text>
+                        <TouchableOpacity onPress={detectCurrentLocation}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#EC4899', textDecorationLine: 'underline' }}>
+                            {detectingLocation ? 'Detecting...' : 'Refresh GPS'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <TextInput
+                        value={address || detectedAddress}
+                        onChangeText={(txt) => {
+                          setAddress(txt);
+                          updateDetectedAddress(txt);
+                        }}
+                        multiline
+                        placeholder="Detecting your current location automatically..."
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: '#ECFDF5',
+                            borderColor: '#A7F3D0',
+                            minHeight: 46,
+                            fontSize: 12,
+                          },
+                        ]}
+                      />
+                      <Text style={{ fontSize: 10.5, color: '#64748B' }}>
+                        {mode === 'register'
+                          ? 'Saved automatically to your profile and auto-filled at Checkout.'
+                          : 'Used to auto-sync your delivery address for Cart & Checkout.'}
+                      </Text>
+                    </View>
                   </>
                 )}
               </View>

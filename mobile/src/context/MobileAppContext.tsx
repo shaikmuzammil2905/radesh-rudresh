@@ -132,6 +132,10 @@ interface MobileAppContextType {
     phone?: string;
     address?: string;
   }) => Promise<boolean>;
+  detectedAddress: string;
+  detectingLocation: boolean;
+  detectCurrentLocation: () => void;
+  updateDetectedAddress: (addr: string) => void;
   notifications: AppNotification[];
   unreadCount: number;
   markNotificationRead: (id: string) => void;
@@ -173,6 +177,64 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [inAppBanner, setInAppBanner] = useState<InAppBanner | null>(null);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [detectedAddress, setDetectedAddress] = useState<string>('');
+  const [detectingLocation, setDetectingLocation] = useState<boolean>(false);
+
+  const updateDetectedAddress = useCallback((nextAddr: string) => {
+    const clean = nextAddr.trim();
+    setDetectedAddress(clean);
+    if (clean) {
+      AsyncStorage.setItem('rr_mobile_detected_address', clean).catch(() => {});
+    }
+  }, []);
+
+  const detectCurrentLocation = useCallback(() => {
+    setDetectingLocation(true);
+    const ipFallback = async () => {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        const parts = [data?.city, data?.region, data?.postal, data?.country_name].filter(Boolean);
+        if (parts.length > 0) {
+          updateDetectedAddress(parts.join(', '));
+        }
+      } catch {
+        // ignore IP fallback errors
+      } finally {
+        setDetectingLocation(false);
+      }
+    };
+
+    const navGeo = (globalThis as any)?.navigator?.geolocation;
+    if (!navGeo?.getCurrentPosition) {
+      ipFallback();
+      return;
+    }
+
+    navGeo.getCurrentPosition(
+      async (pos: any) => {
+        try {
+          const { latitude, longitude } = pos.coords || {};
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+          );
+          const data = await res.json();
+          if (data?.display_name) {
+            updateDetectedAddress(data.display_name);
+            setDetectingLocation(false);
+            return;
+          }
+          await ipFallback();
+        } catch {
+          await ipFallback();
+        }
+      },
+      () => {
+        ipFallback();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }, [updateDetectedAddress]);
 
   useEffect(() => {
     AsyncStorage.getItem('rr_mobile_auth_token')
@@ -180,7 +242,13 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (t) setAuthToken(t);
       })
       .catch(() => {});
-  }, []);
+    AsyncStorage.getItem('rr_mobile_detected_address')
+      .then((saved) => {
+        if (saved) setDetectedAddress(saved);
+        else detectCurrentLocation();
+      })
+      .catch(() => detectCurrentLocation());
+  }, [detectCurrentLocation]);
 
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -530,6 +598,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
         setCurrentUser(synced);
         AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(synced)).catch(() => {});
+        if (synced.address) updateDetectedAddress(synced.address);
         return synced;
       }
     } catch {}
@@ -782,11 +851,13 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const pendingApproval = input.role === 'vendor' || input.role === 'worker';
-    let savedUser: AppUser = {
+      const effectiveAddress = input.address?.trim() || detectedAddress;
+      let savedUser: AppUser = {
       ...input,
       name: cleanName,
       emailOrPhone: cleanIdentifier,
       password: cleanPassword,
+      address: effectiveAddress || undefined,
       id: `${input.role}-${Date.now()}`,
       status: pendingApproval ? 'pending' : 'approved',
       createdAt: new Date().toISOString(),
@@ -840,7 +911,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             email: cleanIdentifier,
             emailOrPhone: cleanIdentifier,
             password: cleanPassword,
-            address: input.address,
+            address: effectiveAddress,
           }),
         });
         if (res.ok) {
@@ -928,6 +999,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           identifier: cleanIdentifier,
           password: cleanPassword,
           role: targetRole,
+          fallbackAddress: detectedAddress,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -952,6 +1024,9 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (data.token) {
           setAuthToken(data.token);
           AsyncStorage.setItem('rr_mobile_auth_token', data.token).catch(() => {});
+        }
+        if (loggedUser.address) {
+          updateDetectedAddress(loggedUser.address);
         }
         persistUsers([loggedUser, ...latestUsers.filter((u) => u.id !== loggedUser.id)]);
         setCurrentUser(loggedUser);
@@ -1158,6 +1233,10 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         bookWorker,
         refreshCheckoutProfile,
         updateUserProfile,
+        detectedAddress,
+        detectingLocation,
+        detectCurrentLocation,
+        updateDetectedAddress,
         notifications,
         unreadCount,
         markNotificationRead,

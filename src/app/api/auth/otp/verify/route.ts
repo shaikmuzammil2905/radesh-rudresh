@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { findUserAccountByIdentifier, upsertUserAccount } from '@/lib/db';
 import {
   attachSessionCookie,
+  createAuthToken,
   checkRateLimit,
   hashPassword,
   ServerUserRole,
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
       );
     }
 
+    const fallbackAddress = String(body.address || body.fallbackAddress || body.location || '').trim();
     let account = await findUserAccountByIdentifier(email, role);
     if (!account && role === 'customer') {
       const now = new Date().toISOString();
@@ -60,6 +62,8 @@ export async function POST(req: Request) {
         fullName: String(body.name || email.split('@')[0]).trim(),
         email,
         phone: String(body.phone || '').trim(),
+        address: fallbackAddress || undefined,
+        location: fallbackAddress || undefined,
         passwordHash: hashPassword(rawPassword),
         status: 'approved',
         isApproved: true,
@@ -67,6 +71,13 @@ export async function POST(req: Request) {
         updatedAt: now,
       };
       await upsertUserAccount(account);
+    } else if (account && !account.address && fallbackAddress) {
+      account = await upsertUserAccount({
+        ...account,
+        address: fallbackAddress,
+        location: account.location || fallbackAddress,
+        updatedAt: new Date().toISOString(),
+      });
     }
 
     if (!account) {
@@ -93,12 +104,14 @@ export async function POST(req: Request) {
       name: account.fullName,
       email: account.email,
       mobile: account.phone,
+      phone: account.phone,
+      address: account.address || '',
+      location: account.location || account.address || '',
       status: account.status,
       isApproved: account.isApproved,
     };
 
-    const res = NextResponse.json({ ok: true, success: true, user: safeUser });
-    attachSessionCookie(res, {
+    const sessionPayload = {
       userId: account.id,
       role: account.role,
       name: account.fullName,
@@ -106,7 +119,10 @@ export async function POST(req: Request) {
       phone: account.phone,
       status: account.status,
       isApproved: account.isApproved,
-    });
+    };
+    const token = createAuthToken(sessionPayload);
+    const res = NextResponse.json({ ok: true, success: true, token, user: safeUser });
+    attachSessionCookie(res, sessionPayload);
     return res;
   } catch (err: any) {
     return NextResponse.json(

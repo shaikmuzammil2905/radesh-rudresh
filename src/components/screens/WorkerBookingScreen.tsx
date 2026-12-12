@@ -35,6 +35,8 @@ export const WorkerBookingScreen: React.FC = () => {
     userName,
     userPhone,
     userAddress,
+    detectedAddress,
+    updateDetectedAddress,
     refreshCheckoutProfile,
     updateUserProfile,
   } = useApp();
@@ -61,9 +63,11 @@ export const WorkerBookingScreen: React.FC = () => {
     if (userName && userName !== 'User') setContactName((prev) => prev || userName);
     if (userPhone) setContactPhone((prev) => prev || userPhone);
     const resolvedAddr =
-      userAddress || (selectedAddress?.fullAddress ? `${selectedAddress.fullAddress}, ${selectedAddress.city}` : '');
+      userAddress ||
+      detectedAddress ||
+      (selectedAddress?.fullAddress ? `${selectedAddress.fullAddress}, ${selectedAddress.city}` : '');
     if (resolvedAddr) setSiteAddressInput((prev) => prev || resolvedAddr);
-  }, [isLoggedIn, userName, userPhone, userAddress, selectedAddress]);
+  }, [isLoggedIn, userName, userPhone, userAddress, detectedAddress, selectedAddress]);
 
   if (!selectedWorker) {
     return (
@@ -93,6 +97,7 @@ export const WorkerBookingScreen: React.FC = () => {
     setIsSubmitting(true);
 
     if (saveToProfile) {
+      updateDetectedAddress(finalAddress);
       updateUserProfile({
         name: contactName.trim(),
         phone: contactPhone.trim(),

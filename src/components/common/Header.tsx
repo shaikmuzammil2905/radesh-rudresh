@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Menu, ShoppingBag, ArrowLeft, Heart, PhoneCall, HelpCircle, LogIn, User } from 'lucide-react';
+import { Menu, ShoppingBag, ArrowLeft, Heart, PhoneCall, HelpCircle, LogIn, User, MapPin, RefreshCw } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { ActiveScreen } from '@/types';
 
@@ -26,7 +26,22 @@ export const Header: React.FC<HeaderProps> = ({
   showHelp = false,
   variant = 'standard'
 }) => {
-  const { cartCount, navigateTo, goBack, wishlist, setIsDrawerOpen, isLoggedIn, userName, setIsAuthModalOpen } = useApp();
+  const {
+    cartCount,
+    navigateTo,
+    goBack,
+    wishlist,
+    setIsDrawerOpen,
+    isLoggedIn,
+    userName,
+    setIsAuthModalOpen,
+    detectedAddress,
+    userAddress,
+    detectingLocation,
+    detectCurrentLocation,
+  } = useApp();
+
+  const activeLocationText = userAddress || detectedAddress;
 
   const handleBack = () => {
     if (onBack) {
@@ -38,7 +53,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   if (variant === 'home') {
     return (
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 px-4 py-2.5 flex items-center justify-between shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+        <div className="px-4 py-2.5 flex items-center justify-between">
         <button
           onClick={() => setIsDrawerOpen(true)}
           aria-label="Open menu"
@@ -92,12 +108,30 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
         </div>
+        </div>
+        <div className="bg-amber-50/90 border-t border-amber-100 px-4 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <span className="font-semibold text-amber-950 truncate">
+              {detectingLocation ? 'Detecting your location...' : activeLocationText || 'Tap Auto-Detect for location'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={detectCurrentLocation}
+            className="flex items-center gap-1 text-amber-800 font-bold underline shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={`w-3 h-3 ${detectingLocation ? 'animate-spin' : ''}`} />
+            <span>{detectingLocation ? 'Updating' : 'Auto-Detect'}</span>
+          </button>
+        </div>
       </header>
     );
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 px-4 py-3 flex items-center justify-between shadow-xs">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+      <div className="px-4 py-3 flex items-center justify-between">
       <div className="flex items-center gap-2">
         {showBack && (
           <button
@@ -151,6 +185,22 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
         )}
+      </div>
+      </div>
+      <div className="bg-amber-50/90 border-t border-amber-100 px-4 py-1 flex items-center justify-between gap-2 text-[10.5px]">
+        <div className="flex items-center gap-1 min-w-0">
+          <MapPin className="w-3 h-3 text-amber-700 shrink-0" />
+          <span className="font-medium text-amber-950 truncate">
+            {detectingLocation ? 'Detecting location...' : activeLocationText || 'Tap Auto-Detect for location'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={detectCurrentLocation}
+          className="text-amber-800 font-bold underline shrink-0 cursor-pointer"
+        >
+          {detectingLocation ? 'Updating' : 'Auto-Detect'}
+        </button>
       </div>
     </header>
   );

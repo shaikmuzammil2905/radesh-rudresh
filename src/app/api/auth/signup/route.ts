@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { saveVendor, savePartner, addAuditLog } from '@/lib/db';
+import { saveVendor, savePartner, addAuditLog, upsertUserAccount } from '@/lib/db';
+import { attachSessionCookie, createAuthToken, hashPassword } from '@/lib/serverAuth';
 import {
   AuthAccount,
   UserRole,
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
       );
     }
 
+    const detectedAddress = String(body.address || body.location || '').trim();
     const autoApprove = role === 'customer';
     const id = `${role}-${Date.now()}`;
     const newAccount: AuthAccount = {
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
       status: autoApprove ? 'approved' : 'pending',
       isApproved: autoApprove,
       createdAt: new Date().toISOString(),
-      address: body.address ? String(body.address).trim() : undefined,
+      address: detectedAddress || undefined,
       shopName: body.shopName ? String(body.shopName).trim() : undefined,
       gstNumber: body.gstNumber ? String(body.gstNumber).trim() : undefined,
       specialty: body.specialty ? String(body.specialty).trim() : undefined,
@@ -71,6 +73,22 @@ export async function POST(req: Request) {
     };
 
     await saveStoredAuthAccounts([newAccount, ...existing]);
+
+    const now = new Date().toISOString();
+    await upsertUserAccount({
+      id,
+      role,
+      fullName: name,
+      email: newAccount.email,
+      phone: rawMobile || undefined,
+      address: detectedAddress || undefined,
+      location: detectedAddress || undefined,
+      passwordHash: hashPassword(password),
+      status: autoApprove ? 'approved' : 'pending',
+      isApproved: autoApprove,
+      createdAt: now,
+      updatedAt: now,
+    });
 
     if (role === 'vendor') {
       await saveVendor({
@@ -127,10 +145,24 @@ export async function POST(req: Request) {
     }
 
     const { password: _pw, ...safeUser } = newAccount;
-    return NextResponse.json(
-      { ok: true, success: true, user: safeUser, pendingApproval: !autoApprove },
+    const sessionPayload = {
+      userId: id,
+      role,
+      name,
+      email: newAccount.email,
+      phone: rawMobile || undefined,
+      status: autoApprove ? 'approved' : 'pending',
+      isApproved: autoApprove,
+    };
+    const token = autoApprove ? createAuthToken(sessionPayload) : undefined;
+    const res = NextResponse.json(
+      { ok: true, success: true, token, user: safeUser, pendingApproval: !autoApprove },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
+    if (autoApprove) {
+      attachSessionCookie(res, sessionPayload);
+    }
+    return res;
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, success: false, error: err?.message || 'Registration failed' },

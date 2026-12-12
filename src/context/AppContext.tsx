@@ -50,6 +50,10 @@ interface AppContextType {
   setGlobalSearchQuery: (q: string) => void;
   selectedLocation: string;
   setSelectedLocation: (loc: string) => void;
+  detectedAddress: string;
+  detectingLocation: boolean;
+  detectCurrentLocation: () => void;
+  updateDetectedAddress: (addr: string) => void;
   availableNowFilter: boolean;
   setAvailableNowFilter: (val: boolean) => void;
   
@@ -132,7 +136,84 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('Hyderabad, Telangana');
+  const [detectedAddress, setDetectedAddress] = useState('');
+  const [detectingLocation, setDetectingLocation] = useState(false);
   const [availableNowFilter, setAvailableNowFilter] = useState(false);
+
+  const updateDetectedAddress = useCallback((nextAddr: string) => {
+    const clean = nextAddr.trim();
+    setDetectedAddress(clean);
+    if (clean) {
+      setSelectedLocation(clean);
+      try {
+        localStorage.setItem('rr_detected_address', clean);
+      } catch {}
+    }
+  }, []);
+
+  const detectCurrentLocation = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    setDetectingLocation(true);
+
+    const ipFallback = async () => {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        const parts = [data?.city, data?.region, data?.postal, data?.country_name].filter(Boolean);
+        if (parts.length > 0) {
+          updateDetectedAddress(parts.join(', '));
+        }
+      } catch {
+        // ignore IP fallback errors
+      } finally {
+        setDetectingLocation(false);
+      }
+    };
+
+    if (!('geolocation' in navigator)) {
+      ipFallback();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+          );
+          const data = await res.json();
+          if (data?.display_name) {
+            updateDetectedAddress(data.display_name);
+            setDetectingLocation(false);
+            return;
+          }
+          await ipFallback();
+        } catch {
+          await ipFallback();
+        }
+      },
+      () => {
+        ipFallback();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }, [updateDetectedAddress]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = localStorage.getItem('rr_detected_address') || '';
+      if (saved) {
+        setDetectedAddress(saved);
+        setSelectedLocation(saved);
+      } else {
+        detectCurrentLocation();
+      }
+    } catch {
+      detectCurrentLocation();
+    }
+  }, [detectCurrentLocation]);
 
   // Live Products Catalog (synchronized with central database & Admin CMS)
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
@@ -219,6 +300,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUserCity(city);
     setUserPincode(pincode);
     if (address) {
+      updateDetectedAddress(address);
       setSelectedAddress((prev) => ({
         ...prev,
         id: prev?.id || 'addr-profile',
@@ -231,7 +313,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pincode: pincode || prev?.pincode || '',
       }));
     }
-  }, []);
+  }, [updateDetectedAddress]);
 
   const refreshCheckoutProfile = useCallback(async () => {
     try {
@@ -539,6 +621,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setGlobalSearchQuery,
         selectedLocation,
         setSelectedLocation,
+        detectedAddress,
+        detectingLocation,
+        detectCurrentLocation,
+        updateDetectedAddress,
         availableNowFilter,
         setAvailableNowFilter,
         products,

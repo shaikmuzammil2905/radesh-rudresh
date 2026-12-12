@@ -4,7 +4,7 @@ import {
   getMergedLiveAuthAccounts,
   UserRole,
 } from '@/lib/authIntegrity';
-import { findUserAccountByIdentifier } from '@/lib/db';
+import { findUserAccountByIdentifier, upsertUserAccount } from '@/lib/db';
 import {
   verifyPassword,
   attachSessionCookie,
@@ -29,9 +29,10 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     // Support both unified { identifier, password, role } and legacy Admin { email, password }
-    const identifier = String(body.identifier || body.email || '').trim();
+    const identifier = String(body.identifier || body.email || body.phone || '').trim();
     const password = String(body.password || '');
     const selectedRole = (body.role || 'admin') as UserRole;
+    const fallbackAddress = String(body.fallbackAddress || body.detectedAddress || body.address || '').trim();
 
     if (!identifier || !password) {
       return NextResponse.json(
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     }
 
     // 1. Check persistent shared userAccounts table (S3 / Postgres)
-    const dbAccount = await findUserAccountByIdentifier(identifier, selectedRole as ServerUserRole);
+    let dbAccount = await findUserAccountByIdentifier(identifier, selectedRole as ServerUserRole);
     if (dbAccount) {
       if (!verifyPassword(password, dbAccount.passwordHash)) {
         return NextResponse.json(
@@ -74,6 +75,19 @@ export async function POST(req: Request) {
           },
           { status: 403 }
         );
+      }
+
+      if (!dbAccount.address && fallbackAddress) {
+        try {
+          dbAccount = await upsertUserAccount({
+            ...dbAccount,
+            address: fallbackAddress,
+            location: dbAccount.location || fallbackAddress,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch {
+          // ignore optional profile address backfill error
+        }
       }
 
       const safeUser = {

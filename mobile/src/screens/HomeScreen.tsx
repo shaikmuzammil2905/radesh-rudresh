@@ -43,7 +43,12 @@ export const HomeScreen: React.FC = () => {
     currentUser,
     setAuthModalOpen,
     setAccountMenuOpen,
+    detectedAddress,
+    detectingLocation,
+    detectCurrentLocation,
   } = useMobileApp();
+
+  const activeLocationText = currentUser?.address || detectedAddress;
 
   const cartCount = cart.length;
   const featuredProducts = products.slice(0, 6);
@@ -102,6 +107,32 @@ export const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           )}
         </View>
+      </View>
+
+      {/* Global Detected Location Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#FFFBEB',
+          borderWidth: 1,
+          borderColor: '#FDE68A',
+          borderRadius: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          marginBottom: 10,
+          gap: 8,
+        }}
+      >
+        <Text style={{ flex: 1, fontSize: 11.5, color: '#78350F', fontWeight: '600' }} numberOfLines={1}>
+          📍 {detectingLocation ? 'Detecting your location...' : activeLocationText || 'Tap Auto-Detect for location'}
+        </Text>
+        <TouchableOpacity onPress={detectCurrentLocation}>
+          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309', textDecorationLine: 'underline' }}>
+            {detectingLocation ? 'Updating...' : 'Auto-Detect'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Search Bar */}
