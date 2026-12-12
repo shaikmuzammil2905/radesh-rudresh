@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Platform,
   StatusBar as RNStatusBar,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileApp } from '../context/MobileAppContext';
@@ -23,14 +24,19 @@ const WORKER_SPECIALTIES = [
 ];
 
 export const AuthModal: React.FC = () => {
-  const { authModalOpen, setAuthModalOpen, loginUser, registerUser } = useMobileApp();
+  const { authModalOpen, setAuthModalOpen, loginUser, registerUser, apiBaseUrl } = useMobileApp();
   const insets = useSafeAreaInsets();
   const topPad =
     Platform.OS === 'android'
       ? Math.max(insets.top, RNStatusBar.currentHeight || 28)
       : Math.max(insets.top, 12);
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [role, setRole] = useState<UserRole>('customer');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -44,12 +50,99 @@ export const AuthModal: React.FC = () => {
   const [experienceYears, setExperienceYears] = useState('5');
   const [ratePerSqFt, setRatePerSqFt] = useState('45');
 
-  const [statusMsg, setStatusMsg] = useState<{ type: 'error' | 'pending'; text: string } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ type: 'error' | 'pending' | 'success'; text: string } | null>(null);
   const [pendingSubmitted, setPendingSubmitted] = useState(false);
 
   const resetForm = () => {
     setStatusMsg(null);
     setPendingSubmitted(false);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpToken(null);
+  };
+
+  const handleSendOtp = async () => {
+    const cleanEmail = emailOrPhone.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setStatusMsg({ type: 'error', text: 'Please enter a valid email address for OTP.' });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/otp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, purpose: 'login' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setStatusMsg({ type: 'error', text: data.message || 'Failed to send OTP.' });
+        return;
+      }
+      setOtpToken(data.otpToken);
+      setOtpSent(true);
+      setStatusMsg({ type: 'success', text: data.message || 'OTP sent to your email inbox.' });
+    } catch {
+      setStatusMsg({ type: 'error', text: 'Unable to send OTP right now.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtpLogin = async () => {
+    const cleanEmail = emailOrPhone.trim().toLowerCase();
+    if (!otpToken || !otpCode.trim()) {
+      setStatusMsg({ type: 'error', text: 'Please enter the 6-digit OTP from your email.' });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, otpCode: otpCode.trim(), otpToken, role }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.user) {
+        setStatusMsg({ type: 'error', text: data.message || 'Invalid OTP.' });
+        return;
+      }
+      setAuthModalOpen(false);
+      resetForm();
+    } catch {
+      setStatusMsg({ type: 'error', text: 'Unable to verify OTP.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = emailOrPhone.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setStatusMsg({ type: 'error', text: 'Please enter your registered email address.' });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, role }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setStatusMsg({ type: 'error', text: data.message || 'Failed to send reset link.' });
+        return;
+      }
+      setStatusMsg({ type: 'success', text: data.message });
+    } catch {
+      setStatusMsg({ type: 'error', text: 'Unable to send reset link.' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleLogin = async () => {
@@ -207,13 +300,21 @@ export const AuthModal: React.FC = () => {
                 <View
                   style={[
                     styles.alertBox,
-                    statusMsg.type === 'pending' ? styles.alertPending : styles.alertError,
+                    statusMsg.type === 'pending'
+                      ? styles.alertPending
+                      : statusMsg.type === 'success'
+                      ? { backgroundColor: '#ECFDF5', borderColor: '#10B981' }
+                      : styles.alertError,
                   ]}
                 >
                   <Text
                     style={[
                       styles.alertText,
-                      statusMsg.type === 'pending' ? { color: '#92400E' } : { color: '#991B1B' },
+                      statusMsg.type === 'pending'
+                        ? { color: '#92400E' }
+                        : statusMsg.type === 'success'
+                        ? { color: '#065F46' }
+                        : { color: '#991B1B' },
                     ]}
                   >
                     {statusMsg.text}
@@ -327,28 +428,161 @@ export const AuthModal: React.FC = () => {
                   style={styles.input}
                 />
 
-                <Text style={styles.label}>Password *</Text>
-                <TextInput
-                  value={password}
-                  onChangeText={(txt) => {
-                    setPassword(txt);
-                    if (statusMsg) setStatusMsg(null);
-                  }}
-                  secureTextEntry
-                  placeholder="Enter password"
-                  style={styles.input}
-                />
+                {mode === 'login' && (
+                  <>
+                    <TouchableOpacity
+                      style={{
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: 12,
+                        paddingVertical: 11,
+                        alignItems: 'center',
+                      }}
+                      onPress={() =>
+                        Linking.openURL(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/google`)
+                      }
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                        Continue with Google
+                      </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.primaryBtn}
-                  onPress={mode === 'login' ? handleLogin : handleRegister}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {mode === 'login'
-                      ? `Login as ${role.charAt(0).toUpperCase() + role.slice(1)}`
-                      : `Submit ${role.charAt(0).toUpperCase() + role.slice(1)} Registration`}
-                  </Text>
-                </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setLoginMethod('password');
+                          setOtpSent(false);
+                        }}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 7,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: loginMethod === 'password' ? '#EC4899' : '#E2E8F0',
+                          backgroundColor: loginMethod === 'password' ? '#FDF2F8' : '#FFFFFF',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: loginMethod === 'password' ? '#BE185D' : '#475569' }}>
+                          Email &amp; Password
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setLoginMethod('otp')}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 7,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: loginMethod === 'otp' ? '#EC4899' : '#E2E8F0',
+                          backgroundColor: loginMethod === 'otp' ? '#FDF2F8' : '#FFFFFF',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: loginMethod === 'otp' ? '#BE185D' : '#475569' }}>
+                          Email OTP
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
+
+                {mode === 'forgot' ? (
+                  <>
+                    <TouchableOpacity
+                      disabled={busy}
+                      style={styles.primaryBtn}
+                      onPress={handleForgotPassword}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {busy ? 'Sending Reset Link...' : 'Send Password Reset Link'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setMode('login');
+                        resetForm();
+                      }}
+                      style={{ alignItems: 'center', paddingVertical: 6 }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B' }}>
+                        Back to Login
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                ) : mode === 'login' && loginMethod === 'otp' ? (
+                  <>
+                    <TouchableOpacity
+                      disabled={busy}
+                      style={[styles.primaryBtn, { backgroundColor: '#0F172A' }]}
+                      onPress={handleSendOtp}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {otpSent ? 'Resend Email OTP' : 'Send Email OTP'}
+                      </Text>
+                    </TouchableOpacity>
+                    {otpSent && (
+                      <>
+                        <Text style={styles.label}>6-Digit Email OTP *</Text>
+                        <TextInput
+                          value={otpCode}
+                          onChangeText={(t) => setOtpCode(t.replace(/\D/g, ''))}
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          placeholder="Enter 6-digit OTP"
+                          style={styles.input}
+                        />
+                        <TouchableOpacity
+                          disabled={busy}
+                          style={styles.primaryBtn}
+                          onPress={handleVerifyOtpLogin}
+                        >
+                          <Text style={styles.primaryBtnText}>Verify OTP &amp; Login</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={styles.label}>Password *</Text>
+                      {mode === 'login' && (
+                        <TouchableOpacity
+                          onPress={() => {
+                            setMode('forgot');
+                            setStatusMsg(null);
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#EC4899' }}>
+                            Forgot Password?
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                    <TextInput
+                      value={password}
+                      onChangeText={(txt) => {
+                        setPassword(txt);
+                        if (statusMsg) setStatusMsg(null);
+                      }}
+                      secureTextEntry
+                      placeholder="Enter password"
+                      style={styles.input}
+                    />
+
+                    <TouchableOpacity
+                      style={styles.primaryBtn}
+                      onPress={mode === 'login' ? handleLogin : handleRegister}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {mode === 'login'
+                          ? `Login as ${role.charAt(0).toUpperCase() + role.slice(1)}`
+                          : `Submit ${role.charAt(0).toUpperCase() + role.slice(1)} Registration`}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
               </View>
             </>
           )}
