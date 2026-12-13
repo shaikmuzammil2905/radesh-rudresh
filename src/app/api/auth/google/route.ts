@@ -2,9 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+function resolvePublicOrigin(req: NextRequest): string {
+  const proto = req.headers.get('x-forwarded-proto') || 'https';
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+  if (host && !host.includes('127.0.0.1') && !host.includes('localhost')) {
+    return `${proto}://${host}`;
+  }
+  return process.env.NEXT_PUBLIC_SITE_URL || 'https://radeshrudresh.com';
+}
+
 export async function GET(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const origin = req.nextUrl.origin;
+  const origin = resolvePublicOrigin(req);
 
   if (!clientId) {
     return NextResponse.redirect(
