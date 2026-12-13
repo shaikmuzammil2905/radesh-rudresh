@@ -53,8 +53,7 @@ const AppShell: React.FC = () => {
       const mod = require('@react-native-google-signin/google-signin');
       mod?.GoogleSignin?.configure({
         webClientId: GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: true,
-        forceCodeForRefreshToken: true,
+        offlineAccess: false,
         scopes: ['profile', 'email'],
       });
     } catch {

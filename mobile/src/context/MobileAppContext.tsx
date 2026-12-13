@@ -1171,8 +1171,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       GoogleSigninModule.configure({
         webClientId: GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: true,
-        forceCodeForRefreshToken: true,
+        offlineAccess: false,
         scopes: ['profile', 'email'],
       });
 
