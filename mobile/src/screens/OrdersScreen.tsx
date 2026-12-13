@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
 import { useMobileApp } from '../context/MobileAppContext';
+import { GlobalLocationBar } from '../components/GlobalLocationBar';
 
 export const OrdersScreen: React.FC = () => {
   const { orders, bookings, loading, refreshAll, currentUser, setAuthModalOpen } = useMobileApp();
@@ -12,6 +13,7 @@ export const OrdersScreen: React.FC = () => {
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Orders &amp; Bookings</Text>
         </View>
+        <GlobalLocationBar />
         <View style={{ padding: 24, margin: 16, backgroundColor: '#FFF', borderRadius: 16, alignItems: 'center', gap: 10 }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>Sign In Required</Text>
           <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
@@ -51,6 +53,8 @@ export const OrdersScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </View>
+
+      <GlobalLocationBar />
 
       <ScrollView
         contentContainerStyle={styles.content}

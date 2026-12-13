@@ -12,6 +12,7 @@ import {
 import { useMobileApp } from '../context/MobileAppContext';
 import { getCleanProductImage } from '../utils/cleanImages';
 import { AppIcon } from '../components/AppIcons';
+import { GlobalLocationBar } from '../components/GlobalLocationBar';
 import { ProductCategory } from '../types';
 
 const ALL_CATEGORIES: ProductCategory[] = [
@@ -75,6 +76,8 @@ export const ProductsScreen: React.FC = () => {
           )}
         </TouchableOpacity>
       </View>
+
+      <GlobalLocationBar />
 
       {/* Search & Non-Truncated Sort Row */}
       <View style={styles.searchRow}>

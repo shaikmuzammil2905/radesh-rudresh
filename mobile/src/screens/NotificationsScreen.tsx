@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { useMobileApp } from '../context/MobileAppContext';
 import { AppIcon } from '../components/AppIcons';
+import { GlobalLocationBar } from '../components/GlobalLocationBar';
 
 export const NotificationsScreen: React.FC = () => {
   const {
@@ -18,6 +19,7 @@ export const NotificationsScreen: React.FC = () => {
   if (!currentUser) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <GlobalLocationBar />
         <View style={styles.emptyCard}>
           <AppIcon name="bell" size={32} color="#EC4899" />
           <Text style={styles.emptyTitle}>Sign In Required</Text>
@@ -34,6 +36,7 @@ export const NotificationsScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <GlobalLocationBar />
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent Alerts</Text>
         <View style={styles.actionRow}>

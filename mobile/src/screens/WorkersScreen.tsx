@@ -13,6 +13,7 @@ import {
 import { useMobileApp } from '../context/MobileAppContext';
 import { resolveImageUrl } from '../config/api';
 import { AppIcon } from '../components/AppIcons';
+import { GlobalLocationBar } from '../components/GlobalLocationBar';
 
 export const WorkersScreen: React.FC = () => {
   const { apiBaseUrl, workers, loading, refreshAll, openBookWorker } = useMobileApp();
@@ -33,6 +34,8 @@ export const WorkersScreen: React.FC = () => {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Verified Artisans &amp; Fitters</Text>
       </View>
+
+      <GlobalLocationBar />
 
       <View style={styles.searchWrap}>
         <AppIcon name="search" size={17} color="#9ca3af" />
