@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
+import * as WebBrowser from 'expo-web-browser';
 import {
   Product,
   Worker,
@@ -1151,96 +1152,49 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const loginWithGoogleNative = async (selectedRole?: UserRole): Promise<AuthActionResult> => {
     const targetRole: UserRole = selectedRole || 'customer';
-    let statusCodes: any = {};
     try {
-      let GoogleSigninModule: any = null;
-      try {
-        const mod = require('@react-native-google-signin/google-signin');
-        GoogleSigninModule = mod?.GoogleSignin;
-        statusCodes = mod?.statusCodes || {};
-      } catch {
-        GoogleSigninModule = null;
-      }
-
-      if (!GoogleSigninModule) {
-        return {
-          success: false,
-          message: 'Native Google Sign-In requires an EAS Build (not Expo Go).',
-        };
-      }
-
-      GoogleSigninModule.configure({
-        webClientId: GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: false,
-        scopes: ['profile', 'email'],
-      });
-
-      await GoogleSigninModule.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      await GoogleSigninModule.signOut().catch(() => {});
-      const signInResult = await GoogleSigninModule.signIn();
-      const idToken =
-        signInResult?.data?.idToken ||
-        signInResult?.idToken ||
-        null;
-
-      if (!idToken) {
-        return {
-          success: false,
-          message: 'Google Sign-In did not return an ID token. Check webClientId configuration.',
-        };
-      }
-
       const base = apiBaseUrl.replace(/\/+$/, '');
-      const res = await fetch(`${base}/api/auth/google/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        body: JSON.stringify({
-          idToken,
-          role: targetRole,
-          fallbackAddress: detectedAddress,
-        }),
+      const redirectUri = 'radheshrudi://auth';
+      const authUrl = `${base}/api/auth/google?platform=mobile&redirect_scheme=${encodeURIComponent(redirectUri)}`;
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+
+      if (result.type !== 'success' || !result.url) {
+        return { success: false, message: 'Google Sign-In cancelled.' };
+      }
+
+      const errorMatch = result.url.match(/[?&]authError=([^&#]+)/);
+      if (errorMatch) {
+        return { success: false, message: decodeURIComponent(errorMatch[1]) };
+      }
+
+      const tokenMatch = result.url.match(/[?&]token=([^&#]+)/);
+      const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : '';
+      if (!token) {
+        return { success: false, message: 'Google Sign-In did not return a session token.' };
+      }
+
+      const meRes = await fetch(`${base}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
-      const data = await res.json().catch(() => null);
-
-      if (data?.status === 'not_registered') {
-        return {
-          success: false,
-          notRegistered: true,
-          prefill: data.prefill,
-          message: data.message || 'Account not registered yet. Please complete Sign Up.',
-        };
-      }
-
-      if (res.status === 403 && (data?.status === 'pending_approval' || data?.code === 'PENDING_APPROVAL')) {
-        return {
-          success: false,
-          pendingApproval: true,
-          message: data.message,
-        };
-      }
-
-      if (!res.ok || data?.status !== 'success' || !data?.user) {
-        return {
-          success: false,
-          message: data?.message || 'Google authentication failed on server.',
-        };
+      const meData = await meRes.json().catch(() => null);
+      if (!meRes.ok || !meData?.authenticated || !meData?.user) {
+        return { success: false, message: 'Unable to load Google user profile.' };
       }
 
       const loggedUser: AppUser = {
-        id: data.user.id,
-        role: data.user.role || targetRole,
-        name: data.user.name || 'Google User',
-        emailOrPhone: data.user.phone || data.user.email || '',
+        id: meData.user.id,
+        role: meData.user.role || targetRole,
+        name: meData.user.name || 'Google User',
+        emailOrPhone: meData.user.phone || meData.user.email || '',
         password: '',
         status: 'approved',
         createdAt: new Date().toISOString(),
-        address: data.user.address || detectedAddress || '',
+        address: meData.user.address || detectedAddress || '',
       };
 
-      if (data.token) {
-        setAuthToken(data.token);
-        AsyncStorage.setItem('rr_mobile_auth_token', data.token).catch(() => {});
-      }
+      setAuthToken(token);
+      AsyncStorage.setItem('rr_mobile_auth_token', token).catch(() => {});
       if (loggedUser.address) {
         updateDetectedAddress(loggedUser.address);
       }
@@ -1264,26 +1218,9 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       refreshAll();
       return { success: true, user: loggedUser };
     } catch (err: any) {
-      const code = err?.code;
-      const msg = String(err?.message || '');
-      if (code === statusCodes.SIGN_IN_CANCELLED || msg.toLowerCase().includes('cancel')) {
-        return { success: false, message: 'Google Sign-In cancelled.' };
-      }
-      if (code === statusCodes.IN_PROGRESS) {
-        return { success: false, message: 'Google Sign-In is already in progress.' };
-      }
-      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        return { success: false, message: 'Google Play Services not available or outdated on this device.' };
-      }
-      if (code === 'DEVELOPER_ERROR' || code === 10 || msg.includes('DEVELOPER_ERROR')) {
-        return {
-          success: false,
-          message: 'DEVELOPER_ERROR (Code 10): Ensure SHA-1 fingerprint and Web Client ID match in Google Cloud Console.',
-        };
-      }
       return {
         success: false,
-        message: msg || 'Unable to complete native Google Sign-In.',
+        message: err?.message || 'Unable to complete Google Sign-In.',
       };
     }
   };
