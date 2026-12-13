@@ -25,7 +25,9 @@
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -40,6 +42,12 @@
       ],
       "expo-asset",
       "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Radhesh & Rudresh to detect your site address automatically for delivery and artisan booking."
+        }
+      ],
       [
         "expo-build-properties",
         {

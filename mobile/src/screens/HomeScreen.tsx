@@ -48,7 +48,7 @@ export const HomeScreen: React.FC = () => {
     detectCurrentLocation,
   } = useMobileApp();
 
-  const activeLocationText = currentUser?.address || detectedAddress;
+  const activeLocationText = detectedAddress || currentUser?.address;
 
   const cartCount = cart.length;
   const featuredProducts = products.slice(0, 6);

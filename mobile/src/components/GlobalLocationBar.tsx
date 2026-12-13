@@ -4,7 +4,7 @@ import { useMobileApp } from '../context/MobileAppContext';
 
 export const GlobalLocationBar: React.FC = () => {
   const { currentUser, detectedAddress, detectingLocation, detectCurrentLocation } = useMobileApp();
-  const activeLocation = currentUser?.address || detectedAddress;
+  const activeLocation = detectedAddress || currentUser?.address;
 
   return (
     <View style={styles.bar}>

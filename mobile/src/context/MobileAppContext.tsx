@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import * as Location from 'expo-location';
 import {
   Product,
   Worker,
@@ -185,38 +186,89 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDetectedAddress(clean);
     if (clean) {
       AsyncStorage.setItem('rr_mobile_detected_address', clean).catch(() => {});
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        const updated = { ...prev, address: clean };
+        AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(updated)).catch(() => {});
+        return updated;
+      });
     }
   }, []);
 
-  const detectCurrentLocation = useCallback(() => {
+  const detectCurrentLocation = useCallback(async () => {
     setDetectingLocation(true);
+
     const ipFallback = async () => {
-      try {
-        const res = await fetch('https://ipapi.co/json/');
-        const data = await res.json();
-        const parts = [data?.city, data?.region, data?.postal, data?.country_name].filter(Boolean);
-        if (parts.length > 0) {
-          updateDetectedAddress(parts.join(', '));
+      const providers: Array<() => Promise<string>> = [
+        async () => {
+          const res = await fetch('https://ipwho.is/');
+          const data = await res.json();
+          if (data?.success === false) return '';
+          return [data?.city, data?.region, data?.postal, data?.country].filter(Boolean).join(', ');
+        },
+        async () => {
+          const res = await fetch('https://ipapi.co/json/');
+          const data = await res.json();
+          return [data?.city, data?.region, data?.postal, data?.country_name].filter(Boolean).join(', ');
+        },
+        async () => {
+          const res = await fetch('https://freeipapi.com/api/json');
+          const data = await res.json();
+          return [data?.cityName, data?.regionName, data?.zipCode, data?.countryName].filter(Boolean).join(', ');
+        },
+      ];
+
+      for (const getAddr of providers) {
+        try {
+          const addr = await getAddr();
+          if (addr && addr.trim()) {
+            updateDetectedAddress(addr);
+            return true;
+          }
+        } catch {
+          // try next provider
         }
-      } catch {
-        // ignore IP fallback errors
-      } finally {
-        setDetectingLocation(false);
       }
+      return false;
     };
 
-    const navGeo = (globalThis as any)?.navigator?.geolocation;
-    if (!navGeo?.getCurrentPosition) {
-      ipFallback();
-      return;
-    }
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        const { latitude, longitude } = pos.coords;
 
-    navGeo.getCurrentPosition(
-      async (pos: any) => {
+        // 1. Native Android/iOS reverse geocoding
         try {
-          const { latitude, longitude } = pos.coords || {};
+          const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+          if (places && places.length > 0) {
+            const p = places[0];
+            const parts = [
+              p.name,
+              p.street,
+              p.district || p.subregion,
+              p.city,
+              p.region,
+              p.postalCode,
+            ].filter(Boolean);
+            const uniqueParts = Array.from(new Set(parts));
+            if (uniqueParts.length > 0) {
+              updateDetectedAddress(uniqueParts.join(', '));
+              setDetectingLocation(false);
+              return;
+            }
+          }
+        } catch {
+          // fallback to Nominatim below
+        }
+
+        // 2. OpenStreetMap Nominatim reverse geocoding fallback
+        try {
           const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+            { headers: { 'User-Agent': 'RadheshRudreshApp/1.0' } }
           );
           const data = await res.json();
           if (data?.display_name) {
@@ -224,16 +276,17 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             setDetectingLocation(false);
             return;
           }
-          await ipFallback();
         } catch {
-          await ipFallback();
+          // fallback to IP providers below
         }
-      },
-      () => {
-        ipFallback();
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+      }
+
+      await ipFallback();
+    } catch {
+      await ipFallback();
+    } finally {
+      setDetectingLocation(false);
+    }
   }, [updateDetectedAddress]);
 
   useEffect(() => {
