@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, Platform, StatusBar as RNStatusBar } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
+import { GOOGLE_WEB_CLIENT_ID } from './src/config/api';
 import { SplashScreenView } from './src/components/SplashScreenView';
 import { AuthModal } from './src/components/AuthModal';
 import { AccountMenuModal } from './src/components/AccountMenuModal';
@@ -45,6 +46,21 @@ const AppShell: React.FC = () => {
   } = useMobileApp();
   const [showSplash, setShowSplash] = useState(true);
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    try {
+      const mod = require('@react-native-google-signin/google-signin');
+      mod?.GoogleSignin?.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        offlineAccess: true,
+        forceCodeForRefreshToken: true,
+        scopes: ['profile', 'email'],
+      });
+    } catch {
+      // Ignore if running inside Expo Go without native module
+    }
+  }, []);
 
   const topPadding =
     Platform.OS === 'android'

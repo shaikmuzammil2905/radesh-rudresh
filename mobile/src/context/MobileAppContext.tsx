@@ -36,6 +36,8 @@ export interface AuthActionResult {
   message?: string;
   pendingApproval?: boolean;
   rejected?: boolean;
+  notRegistered?: boolean;
+  prefill?: { email?: string; name?: string };
   user?: AppUser;
 }
 
@@ -84,7 +86,7 @@ interface MobileAppContextType {
   accountMenuOpen: boolean;
   setAccountMenuOpen: (open: boolean) => void;
   loginUser: (emailOrPhone: string, password: string, role?: UserRole) => Promise<AuthActionResult>;
-  loginWithGoogleNative: () => Promise<AuthActionResult>;
+  loginWithGoogleNative: (role?: UserRole) => Promise<AuthActionResult>;
   registerUser: (input: Omit<AppUser, 'id' | 'status' | 'createdAt'>) => Promise<AuthActionResult>;
   logoutUser: () => void;
   approveUser: (userId: string) => Promise<void>;
@@ -1147,11 +1149,15 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, user: localMatch };
   };
 
-  const loginWithGoogleNative = async (): Promise<AuthActionResult> => {
+  const loginWithGoogleNative = async (selectedRole?: UserRole): Promise<AuthActionResult> => {
+    const targetRole: UserRole = selectedRole || 'customer';
+    let statusCodes: any = {};
     try {
       let GoogleSigninModule: any = null;
       try {
-        GoogleSigninModule = require('@react-native-google-signin/google-signin')?.GoogleSignin;
+        const mod = require('@react-native-google-signin/google-signin');
+        GoogleSigninModule = mod?.GoogleSignin;
+        statusCodes = mod?.statusCodes || {};
       } catch {
         GoogleSigninModule = null;
       }
@@ -1159,40 +1165,62 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!GoogleSigninModule) {
         return {
           success: false,
-          message: 'Native Google Sign-In requires the updated Android app build (not Expo Go).',
+          message: 'Native Google Sign-In requires an EAS Build (not Expo Go).',
         };
       }
 
       GoogleSigninModule.configure({
         webClientId: GOOGLE_WEB_CLIENT_ID,
-        offlineAccess: false,
+        offlineAccess: true,
+        forceCodeForRefreshToken: true,
+        scopes: ['profile', 'email'],
       });
 
       await GoogleSigninModule.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      await GoogleSigninModule.signOut().catch(() => {});
       const signInResult = await GoogleSigninModule.signIn();
       const idToken =
         signInResult?.data?.idToken ||
         signInResult?.idToken ||
-        '';
+        null;
 
       if (!idToken) {
         return {
           success: false,
-          message: 'Google Sign-In cancelled or no ID token returned.',
+          message: 'Google Sign-In did not return an ID token. Check webClientId configuration.',
         };
       }
 
       const base = apiBaseUrl.replace(/\/+$/, '');
-      const res = await fetch(`${base}/api/auth/google/mobile`, {
+      const res = await fetch(`${base}/api/auth/google/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({
           idToken,
+          role: targetRole,
           fallbackAddress: detectedAddress,
         }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok || !data?.user) {
+
+      if (data?.status === 'not_registered') {
+        return {
+          success: false,
+          notRegistered: true,
+          prefill: data.prefill,
+          message: data.message || 'Account not registered yet. Please complete Sign Up.',
+        };
+      }
+
+      if (res.status === 403 && (data?.status === 'pending_approval' || data?.code === 'PENDING_APPROVAL')) {
+        return {
+          success: false,
+          pendingApproval: true,
+          message: data.message,
+        };
+      }
+
+      if (!res.ok || data?.status !== 'success' || !data?.user) {
         return {
           success: false,
           message: data?.message || 'Google authentication failed on server.',
@@ -1201,7 +1229,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const loggedUser: AppUser = {
         id: data.user.id,
-        role: data.user.role || 'customer',
+        role: data.user.role || targetRole,
         name: data.user.name || 'Google User',
         emailOrPhone: data.user.phone || data.user.email || '',
         password: '',
@@ -1220,7 +1248,15 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setCurrentUser(loggedUser);
       AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
       setAuthModalOpen(false);
-      setActivePanel('storefront');
+      setActivePanel(
+        loggedUser.role === 'vendor'
+          ? 'vendor'
+          : loggedUser.role === 'worker'
+          ? 'worker'
+          : loggedUser.role === 'admin'
+          ? 'admin'
+          : 'storefront'
+      );
       addInAppNotification({
         title: 'Signed in with Google',
         message: `Welcome, ${loggedUser.name}!`,
@@ -1229,13 +1265,26 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       refreshAll();
       return { success: true, user: loggedUser };
     } catch (err: any) {
+      const code = err?.code;
       const msg = String(err?.message || '');
-      if (msg.toLowerCase().includes('cancel')) {
+      if (code === statusCodes.SIGN_IN_CANCELLED || msg.toLowerCase().includes('cancel')) {
         return { success: false, message: 'Google Sign-In cancelled.' };
+      }
+      if (code === statusCodes.IN_PROGRESS) {
+        return { success: false, message: 'Google Sign-In is already in progress.' };
+      }
+      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        return { success: false, message: 'Google Play Services not available or outdated on this device.' };
+      }
+      if (code === 'DEVELOPER_ERROR' || code === 10 || msg.includes('DEVELOPER_ERROR')) {
+        return {
+          success: false,
+          message: 'DEVELOPER_ERROR (Code 10): Ensure SHA-1 fingerprint and Web Client ID match in Google Cloud Console.',
+        };
       }
       return {
         success: false,
-        message: msg || 'Unable to complete native Google Sign-In. Ensure SHA-1 is added in Google Cloud Console.',
+        message: msg || 'Unable to complete native Google Sign-In.',
       };
     }
   };

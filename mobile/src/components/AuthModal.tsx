@@ -158,12 +158,20 @@ export const AuthModal: React.FC = () => {
   const handleNativeGoogleLogin = async () => {
     setBusy(true);
     setStatusMsg(null);
-    const res = await loginWithGoogleNative();
+    const res = await loginWithGoogleNative(role);
     setBusy(false);
     if (res.success) {
       resetForm();
+    } else if (res.notRegistered && res.prefill) {
+      if (res.prefill.name) setName(res.prefill.name);
+      if (res.prefill.email) setEmailOrPhone(res.prefill.email);
+      setMode('register');
+      setStatusMsg({ type: 'pending', text: res.message || 'Please complete your registration.' });
     } else {
-      setStatusMsg({ type: 'error', text: res.message || 'Google Sign-In failed.' });
+      setStatusMsg({
+        type: res.pendingApproval ? 'pending' : 'error',
+        text: res.message || 'Google Sign-In failed.',
+      });
     }
   };
 
