@@ -3,7 +3,12 @@ import Constants from 'expo-constants';
 export const DEFAULT_API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ||
   (Constants.expoConfig?.extra?.apiBaseUrl as string) ||
-  'https://radesh-rudresh-gra1.vercel.app';
+  'https://radeshrudresh.com';
+
+export const GOOGLE_WEB_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+  (Constants.expoConfig?.extra?.googleWebClientId as string) ||
+  '210912764180-p0fsqsvhtvut17oqbqrj6u745eh4s7v5.apps.googleusercontent.com';
 
 export function resolveImageUrl(path?: string, baseUrl: string = DEFAULT_API_BASE_URL): string {
   if (!path) return `${baseUrl}/assets/prod_italian_white_grand.png`;

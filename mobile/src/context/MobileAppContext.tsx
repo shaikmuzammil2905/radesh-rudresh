@@ -16,7 +16,7 @@ import {
   AppUser,
   UserRole,
 } from '../types';
-import { DEFAULT_API_BASE_URL } from '../config/api';
+import { DEFAULT_API_BASE_URL, GOOGLE_WEB_CLIENT_ID } from '../config/api';
 import {
   registerForPushNotificationsAsync,
   triggerLocalExpoNotification,
@@ -85,6 +85,7 @@ interface MobileAppContextType {
   accountMenuOpen: boolean;
   setAccountMenuOpen: (open: boolean) => void;
   loginUser: (emailOrPhone: string, password: string, role?: UserRole) => Promise<AuthActionResult>;
+  loginWithGoogleNative: () => Promise<AuthActionResult>;
   registerUser: (input: Omit<AppUser, 'id' | 'status' | 'createdAt'>) => Promise<AuthActionResult>;
   logoutUser: () => void;
   approveUser: (userId: string) => Promise<void>;
@@ -494,9 +495,9 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           AsyncStorage.getItem('rr_mobile_users'),
           AsyncStorage.getItem('rr_mobile_current_user'),
         ]);
-        if (savedUrl && savedUrl !== 'https://radesh-rudresh.vercel.app') {
+        if (savedUrl && !savedUrl.includes('vercel.app')) {
           setApiBaseUrlState(savedUrl);
-        } else if (savedUrl === 'https://radesh-rudresh.vercel.app') {
+        } else if (savedUrl && savedUrl.includes('vercel.app')) {
           setApiBaseUrlState(DEFAULT_API_BASE_URL);
           AsyncStorage.setItem('rr_mobile_api_url', DEFAULT_API_BASE_URL).catch(() => {});
         }
@@ -1209,6 +1210,99 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true, user: localMatch };
   };
 
+  const loginWithGoogleNative = async (): Promise<AuthActionResult> => {
+    try {
+      let GoogleSigninModule: any = null;
+      try {
+        GoogleSigninModule = require('@react-native-google-signin/google-signin')?.GoogleSignin;
+      } catch {
+        GoogleSigninModule = null;
+      }
+
+      if (!GoogleSigninModule) {
+        return {
+          success: false,
+          message: 'Native Google Sign-In requires the updated Android app build (not Expo Go).',
+        };
+      }
+
+      GoogleSigninModule.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        offlineAccess: false,
+      });
+
+      await GoogleSigninModule.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const signInResult = await GoogleSigninModule.signIn();
+      const idToken =
+        signInResult?.data?.idToken ||
+        signInResult?.idToken ||
+        '';
+
+      if (!idToken) {
+        return {
+          success: false,
+          message: 'Google Sign-In cancelled or no ID token returned.',
+        };
+      }
+
+      const base = apiBaseUrl.replace(/\/+$/, '');
+      const res = await fetch(`${base}/api/auth/google/mobile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({
+          idToken,
+          fallbackAddress: detectedAddress,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.user) {
+        return {
+          success: false,
+          message: data?.message || 'Google authentication failed on server.',
+        };
+      }
+
+      const loggedUser: AppUser = {
+        id: data.user.id,
+        role: data.user.role || 'customer',
+        name: data.user.name || 'Google User',
+        emailOrPhone: data.user.phone || data.user.email || '',
+        password: '',
+        status: 'approved',
+        createdAt: new Date().toISOString(),
+        address: data.user.address || detectedAddress || '',
+      };
+
+      if (data.token) {
+        setAuthToken(data.token);
+        AsyncStorage.setItem('rr_mobile_auth_token', data.token).catch(() => {});
+      }
+      if (loggedUser.address) {
+        updateDetectedAddress(loggedUser.address);
+      }
+      setCurrentUser(loggedUser);
+      AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
+      setAuthModalOpen(false);
+      setActivePanel('storefront');
+      addInAppNotification({
+        title: 'Signed in with Google',
+        message: `Welcome, ${loggedUser.name}!`,
+        type: 'system',
+      });
+      refreshAll();
+      return { success: true, user: loggedUser };
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('cancel')) {
+        return { success: false, message: 'Google Sign-In cancelled.' };
+      }
+      return {
+        success: false,
+        message: msg || 'Unable to complete native Google Sign-In. Ensure SHA-1 is added in Google Cloud Console.',
+      };
+    }
+  };
+
   const logoutUser = () => {
     const base = apiBaseUrl.replace(/\/+$/, '');
     fetch(`${base}/api/auth/logout`, { method: 'POST' }).catch(() => {});
@@ -1318,6 +1412,7 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         accountMenuOpen,
         setAccountMenuOpen,
         loginUser,
+        loginWithGoogleNative,
         registerUser,
         logoutUser,
         approveUser,

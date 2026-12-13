@@ -43,6 +43,7 @@
       ],
       "expo-asset",
       "expo-font",
+      "@react-native-google-signin/google-signin",
       [
         "expo-location",
         {
@@ -61,7 +62,8 @@
       ]
     ],
     "extra": {
-      "apiBaseUrl": "https://radesh-rudresh-gra1.vercel.app",
+      "apiBaseUrl": "https://radeshrudresh.com",
+      "googleWebClientId": "210912764180-p0fsqsvhtvut17oqbqrj6u745eh4s7v5.apps.googleusercontent.com",
       "eas": {
         "projectId": "9a607b89-7b97-4bf8-9a0c-c9fffee6f9c8"
       }

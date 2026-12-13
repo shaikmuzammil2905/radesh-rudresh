@@ -28,6 +28,7 @@ export const AuthModal: React.FC = () => {
     authModalOpen,
     setAuthModalOpen,
     loginUser,
+    loginWithGoogleNative,
     registerUser,
     apiBaseUrl,
     detectedAddress,
@@ -152,6 +153,18 @@ export const AuthModal: React.FC = () => {
       setStatusMsg({ type: 'error', text: 'Unable to send reset link.' });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleNativeGoogleLogin = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    const res = await loginWithGoogleNative();
+    setBusy(false);
+    if (res.success) {
+      resetForm();
+    } else {
+      setStatusMsg({ type: 'error', text: res.message || 'Google Sign-In failed.' });
     }
   };
 
@@ -441,6 +454,7 @@ export const AuthModal: React.FC = () => {
                 {mode === 'login' && (
                   <>
                     <TouchableOpacity
+                      disabled={busy}
                       style={{
                         borderWidth: 1,
                         borderColor: '#CBD5E1',
@@ -448,13 +462,12 @@ export const AuthModal: React.FC = () => {
                         borderRadius: 12,
                         paddingVertical: 11,
                         alignItems: 'center',
+                        opacity: busy ? 0.6 : 1,
                       }}
-                      onPress={() =>
-                        Linking.openURL(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/google?platform=mobile`)
-                      }
+                      onPress={handleNativeGoogleLogin}
                     >
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
-                        Continue with Google
+                        {busy ? 'Signing in with Google...' : 'Continue with Google'}
                       </Text>
                     </TouchableOpacity>
 
