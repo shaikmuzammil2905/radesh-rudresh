@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
@@ -524,6 +525,68 @@ export const MobileAppProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } catch {}
     })();
   }, []);
+
+  useEffect(() => {
+    const handleDeepLinkUrl = async (url: string | null) => {
+      if (!url || !url.includes('token=')) return;
+      try {
+        const match = url.match(/[?&]token=([^&#]+)/);
+        const token = match ? decodeURIComponent(match[1]) : '';
+        if (!token) return;
+
+        setAuthToken(token);
+        await AsyncStorage.setItem('rr_mobile_auth_token', token);
+        const base = apiBaseUrl.replace(/\/+$/, '');
+        const res = await fetch(`${base}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.authenticated && data?.user) {
+          const loggedUser: AppUser = {
+            id: data.user.id,
+            role: data.user.role || 'customer',
+            name: data.user.name || 'Google User',
+            emailOrPhone: data.user.phone || data.user.email || '',
+            password: '',
+            status: 'approved',
+            createdAt: new Date().toISOString(),
+            address: data.user.address || detectedAddress || '',
+          };
+          setCurrentUser(loggedUser);
+          AsyncStorage.setItem('rr_mobile_current_user', JSON.stringify(loggedUser)).catch(() => {});
+          if (loggedUser.address) updateDetectedAddress(loggedUser.address);
+          setAuthModalOpen(false);
+          setActivePanel(
+            loggedUser.role === 'vendor'
+              ? 'vendor'
+              : loggedUser.role === 'worker'
+              ? 'worker'
+              : loggedUser.role === 'admin'
+              ? 'admin'
+              : 'storefront'
+          );
+          addInAppNotification({
+            title: 'Signed in with Google',
+            message: `Welcome, ${loggedUser.name}!`,
+            type: 'system',
+          });
+          refreshAll();
+        }
+      } catch {
+        // ignore invalid deep-link URL
+      }
+    };
+
+    Linking.getInitialURL().then(handleDeepLinkUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => {
+      handleDeepLinkUrl(event.url);
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [apiBaseUrl, detectedAddress, updateDetectedAddress, addInAppNotification, refreshAll]);
 
   useEffect(() => {
     refreshAll();

@@ -450,7 +450,7 @@ export const AuthModal: React.FC = () => {
                         alignItems: 'center',
                       }}
                       onPress={() =>
-                        Linking.openURL(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/google`)
+                        Linking.openURL(`${apiBaseUrl.replace(/\/+$/, '')}/api/auth/google?platform=mobile`)
                       }
                     >
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>

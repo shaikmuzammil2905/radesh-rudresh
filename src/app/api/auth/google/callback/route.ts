@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findUserAccountByIdentifier, upsertUserAccount } from '@/lib/db';
-import { attachSessionCookie, hashPassword } from '@/lib/serverAuth';
+import { attachSessionCookie, createAuthToken, hashPassword } from '@/lib/serverAuth';
 import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
@@ -70,8 +70,7 @@ export async function GET(req: NextRequest) {
       await upsertUserAccount(account);
     }
 
-    const res = NextResponse.redirect(`${origin}/?login=google_success`);
-    attachSessionCookie(res, {
+    const sessionPayload = {
       userId: account.id,
       role: account.role,
       name: account.fullName,
@@ -79,7 +78,26 @@ export async function GET(req: NextRequest) {
       phone: account.phone,
       status: account.status,
       isApproved: account.isApproved,
-    });
+    };
+
+    // Check if initiated from Mobile App deep link
+    const stateParam = req.nextUrl.searchParams.get('state');
+    if (stateParam) {
+      try {
+        const parsed = JSON.parse(Buffer.from(stateParam, 'base64url').toString('utf8'));
+        const target = String(parsed?.mobileRedirect || '');
+        if (target.startsWith('radheshrudi://') || target.startsWith('exp://')) {
+          const mobileToken = createAuthToken(sessionPayload);
+          const sep = target.includes('?') ? '&' : '?';
+          return NextResponse.redirect(`${target}${sep}token=${encodeURIComponent(mobileToken)}`);
+        }
+      } catch {
+        // ignore invalid state and fall back to web redirect
+      }
+    }
+
+    const res = NextResponse.redirect(`${origin}/?login=google_success`);
+    attachSessionCookie(res, sessionPayload);
     return res;
   } catch {
     return NextResponse.redirect(
